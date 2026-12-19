@@ -16,6 +16,8 @@ const {
   filterNewOrEscalated,
   pickStrongestSignal,
   evaluateExpenseAlerts,
+  persistExpenseAlertSignals,
+  spendAlertFallbackCopy,
 } = require("../utils/spendSignals");
 const { loadAlertState, saveAlertState } = require("../utils/alertState");
 const AsyncStorage = require("@react-native-async-storage/async-storage");
@@ -256,7 +258,7 @@ describe("evaluateExpenseAlerts", () => {
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
-  test("saves surviving levels and returns the strongest signal", async () => {
+  test("returns surviving signals without saving until persist", async () => {
     const result = await evaluateExpenseAlerts({
       budget: { previousTotal: 90, newTotal: 120, limit: 100, categoryId: 1 },
       dailyAnomaly: { ratio: "2.1" },
@@ -267,6 +269,8 @@ describe("evaluateExpenseAlerts", () => {
     });
     expect(result.strongest.id).toBe("budget_100");
     expect(result.signals.map((s) => s.id).sort()).toEqual(["budget_100", "daily_2x"]);
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+    await persistExpenseAlertSignals(result.signals, now);
     await expect(loadAlertState()).resolves.toEqual({
       daily: { date: "2026-12-20", level: 2 },
       budgets: { "2026-12": { 1: 100 } },
@@ -282,6 +286,7 @@ describe("evaluateExpenseAlerts", () => {
       now,
     });
     expect(first.strongest.id).toBe("daily_3x");
+    await persistExpenseAlertSignals(first.signals, now);
 
     const second = await evaluateExpenseAlerts({
       budget: null,
@@ -291,5 +296,37 @@ describe("evaluateExpenseAlerts", () => {
       now,
     });
     expect(second).toBeNull();
+  });
+
+  test("unpersisted daily_3x can retry after a failed send", async () => {
+    const first = await evaluateExpenseAlerts({
+      budget: null,
+      dailyAnomaly: { ratio: "3.2" },
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      now,
+    });
+    expect(first.strongest.id).toBe("daily_3x");
+
+    const retry = await evaluateExpenseAlerts({
+      budget: null,
+      dailyAnomaly: { ratio: "3.4" },
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      now,
+    });
+    expect(retry.strongest.id).toBe("daily_3x");
+  });
+
+  test("budget_80 and budget_100 use distinct fallback copy keys", () => {
+    const t = (key) => key;
+    expect(spendAlertFallbackCopy({ id: "budget_80" }, t, { category: "Food" })).toEqual({
+      title: "anomaly.stopBudget80Title",
+      body: "anomaly.stopBudget80Body",
+    });
+    expect(spendAlertFallbackCopy({ id: "budget_100" }, t, { category: "Food" })).toEqual({
+      title: "anomaly.stopBudgetTitle",
+      body: "anomaly.stopBudgetBody",
+    });
   });
 });

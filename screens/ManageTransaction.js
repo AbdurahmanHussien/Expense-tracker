@@ -27,7 +27,7 @@ import {
 } from "../utils/database";
 import { notifySpendAlert } from "../utils/notifications";
 import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
-import { evaluateExpenseAlerts } from "../utils/spendSignals";
+import { evaluateExpenseAlerts, persistExpenseAlertSignals, spendAlertFallbackCopy } from "../utils/spendSignals";
 import { getLocalDateString } from "../utils/date";
 import { txAmountInEgp } from "../utils/money";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
@@ -267,13 +267,16 @@ function ManageTransaction({ route, navigation }) {
 
           if (alert?.strongest) {
             const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
-            await notifySpendAlert(
+            const sent = await notifySpendAlert(
               spendAlertFallbackCopy(alert.strongest, t, {
                 category: catName,
                 dailyAnomaly,
                 largeAnomaly,
               })
             );
+            if (sent) {
+              await persistExpenseAlertSignals(alert.signals);
+            }
           }
         } catch (alertError) {
           console.warn("Spend alert failed", alertError);
@@ -417,32 +420,6 @@ function ManageTransaction({ route, navigation }) {
       </Modal>
     </View>
   );
-}
-
-function spendAlertFallbackCopy(strongest, t, { category, dailyAnomaly, largeAnomaly }) {
-  const id = strongest?.id;
-  if (id === "daily_2x" || id === "daily_3x") {
-    return {
-      title: t("anomaly.stopDailyTitle"),
-      body: t("anomaly.stopDailyBody", { ratio: dailyAnomaly?.ratio }),
-    };
-  }
-  if (id === "budget_80" || id === "budget_100") {
-    return {
-      title: t("anomaly.stopBudgetTitle"),
-      body: t("anomaly.stopBudgetBody", { category }),
-    };
-  }
-  if (id === "category_high") {
-    return {
-      title: t("anomaly.stopCategoryTitle"),
-      body: t("anomaly.stopCategoryBody", { category }),
-    };
-  }
-  return {
-    title: t("anomaly.stopLargeTitle"),
-    body: t("anomaly.stopLargeBody", { ratio: largeAnomaly?.ratio }),
-  };
 }
 
 export default ManageTransaction;

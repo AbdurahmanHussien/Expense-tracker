@@ -169,6 +169,45 @@ export async function evaluateExpenseAlerts(args = {}) {
 
   if (signals.length === 0) return null;
 
-  await saveAlertState(rememberFiredSignals(state, signals, today, month));
   return { signals, strongest: pickStrongestSignal(signals) };
+}
+
+export async function persistExpenseAlertSignals(signals, now = new Date()) {
+  if (!signals || signals.length === 0) return;
+  const today = getLocalDateString(now);
+  const month = today.slice(0, 7);
+  const state = await loadAlertState();
+  await saveAlertState(rememberFiredSignals(state, signals, today, month));
+}
+
+export function spendAlertFallbackCopy(strongest, t, extras = {}) {
+  const id = strongest?.id;
+  if (id === "daily_2x" || id === "daily_3x") {
+    return {
+      title: t("anomaly.stopDailyTitle"),
+      body: t("anomaly.stopDailyBody", { ratio: extras.dailyAnomaly?.ratio }),
+    };
+  }
+  if (id === "budget_80") {
+    return {
+      title: t("anomaly.stopBudget80Title"),
+      body: t("anomaly.stopBudget80Body", { category: extras.category }),
+    };
+  }
+  if (id === "budget_100") {
+    return {
+      title: t("anomaly.stopBudgetTitle"),
+      body: t("anomaly.stopBudgetBody", { category: extras.category }),
+    };
+  }
+  if (id === "category_high") {
+    return {
+      title: t("anomaly.stopCategoryTitle"),
+      body: t("anomaly.stopCategoryBody", { category: extras.category }),
+    };
+  }
+  return {
+    title: t("anomaly.stopLargeTitle"),
+    body: t("anomaly.stopLargeBody", { ratio: extras.largeAnomaly?.ratio }),
+  };
 }
