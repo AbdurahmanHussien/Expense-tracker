@@ -82,7 +82,8 @@
     "failedSave": "فشل في حفظ المعاملة",
     "failedDelete": "فشل في حذف المعاملة",
     "notes": "ملاحظات",
-    "notesPlaceholder": "ملاحظات قابلة للبحث (اختياري)"
+    "notesPlaceholder": "ملاحظات قابلة للبحث (اختياري)",
+    "transferSetupError": "لازم حساب دولار واحد وحساب مصري واحد وسعر صرف عشان التحويل."
   },
   "accounts": {
     "totalBalanceEgp": "الرصيد الإجمالي",
@@ -171,7 +172,11 @@
     "billDueTodayTitle": "فاتورة مستحقة اليوم",
     "billDueTodayBody": "{{name}} مستحقة اليوم.",
     "billDueTomorrowTitle": "فاتورة مستحقة غداً",
-    "billDueTomorrowBody": "{{name}} مستحقة غداً."
+    "billDueTomorrowBody": "{{name}} مستحقة غداً.",
+    "usdFeelTitle": "الشهر ده أعلى من اللي فات",
+    "usdFeelConverted": "حوّلت {{amount}} لحد دلوقتي، أكتر من الشهر اللي فات.",
+    "usdFeelSpent": "صرفت حوالي {{amount}} لحد دلوقتي، أكتر من الشهر اللي فات.",
+    "usdFeelBoth": "حوّلت {{converted}} وصرفت حوالي {{spent}}، والاتنين أكتر من الشهر اللي فات."
   },
   "search": {
     "placeholder": "بحث في المعاملات...",
@@ -541,6 +546,14 @@
   },
   "topThings": {
     "title": "أكتر حاجات صرفت عليها"
+  },
+  "usdFeel": {
+    "approx": "≈ {{amount}}",
+    "monthTitle": "الشهر ده بالدولار",
+    "usdIncome": "قبضت {{amount}}",
+    "usdConverted": "حوّلت {{amount}}",
+    "egpSpent": "صرفت {{amount}} جنيه",
+    "usdSpent": "يعني ≈ {{amount}}"
   },
   "askSpendWise": {
     "title": "اسأل SpendWise",

@@ -13,12 +13,14 @@ import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
-import { getDateMinusDays } from "../utils/date";
+import { getDateMinusDays, getLocalDateString } from "../utils/date";
 import { CURRENCY_SYMBOLS } from "../utils/currency";
 import { amountFromEgp, amountInEgp, resolveDisplayCurrency, txAmountInEgp } from "../utils/money";
 import CategoryChart from "../components/ExpensesOutput/CategoryChart";
 import InsightsCard from "../components/ExpensesOutput/InsightsCard";
 import TopThingsCard from "../components/ExpensesOutput/TopThingsCard";
+import UsdMonthCard from "../components/ExpensesOutput/UsdMonthCard";
+import { buildUsdMonthSummary } from "../utils/usdFeel";
 import HealthScoreCard from "../components/ExpensesOutput/HealthScoreCard";
 import SafeToSpendCard from "../components/ExpensesOutput/SafeToSpendCard";
 import TrendChart from "../components/ExpensesOutput/TrendChart";
@@ -77,6 +79,18 @@ export default function Analytics() {
   const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
   const shownBalance = amountFromEgp(totalBalance, displayCurrency, exchangeRate) ?? 0;
   const shown = (egp) => amountFromEgp(egp, displayCurrency, exchangeRate) ?? 0;
+  const localMonthKey = getLocalDateString(new Date()).slice(0, 7);
+  const usdMonthSummary = useMemo(
+    () =>
+      buildUsdMonthSummary({
+        transactions,
+        accounts,
+        exchangeRate,
+        walletLinkedTxIds,
+        now: new Date(),
+      }),
+    [transactions, accounts, exchangeRate, walletLinkedTxIds, localMonthKey]
+  );
 
   const { income, expenses, net, netPositive } = useMemo(() => {
     let inc = 0, exp = 0;
@@ -230,6 +244,8 @@ export default function Analytics() {
           </Pressable>
         ))}
       </View>
+
+      <UsdMonthCard summary={usdMonthSummary} />
 
       {/* ── Health Score Card ── */}
       <HealthScoreCard

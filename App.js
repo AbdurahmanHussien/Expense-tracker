@@ -15,6 +15,12 @@ import { getLocalDateString, parseLocalDate } from "./utils/date";
 import { runNewExpenseAlert } from "./utils/expenseAlerts";
 import { fetchUsdToEgpRate } from "./utils/currency";
 import { billsToNotify } from "./utils/bills";
+import {
+  compareMidMonth,
+  shouldSendMidMonthAlert,
+  midMonthAlertMonthKey,
+  MID_MONTH_ALERT_KEY,
+} from "./utils/usdFeel";
 
 import ManageTransaction from "./screens/ManageTransaction";
 import ManageAccount from "./screens/ManageAccount";
@@ -320,6 +326,17 @@ function Root({ initialLanguage }) {
         } catch (e) { console.warn("Recurring log failed", e); }
       }
 
+      try {
+        await notifyMidMonthUsdFeel({
+          transactions: knownTransactions,
+          accounts,
+          exchangeRate,
+          walletTransfers,
+        });
+      } catch (usdFeelError) {
+        console.warn("USD feel mid-month alert failed", usdFeelError);
+      }
+
       if (hasMultiCurrency) {
         appCtx.refreshExchangeRate();
       }
@@ -516,6 +533,53 @@ function Root({ initialLanguage }) {
       </SecurityWrapper>
     </LanguageProvider>
   );
+}
+
+async function notifyMidMonthUsdFeel({
+  transactions,
+  accounts,
+  exchangeRate,
+  walletTransfers,
+}) {
+  const now = new Date();
+  const lastNotifiedMonth = await AsyncStorage.getItem(MID_MONTH_ALERT_KEY);
+  const walletLinkedTxIds = new Set();
+  (walletTransfers || []).forEach((wt) => {
+    if (wt.linked_transaction_id != null) walletLinkedTxIds.add(wt.linked_transaction_id);
+  });
+
+  const comparison = compareMidMonth({
+    transactions,
+    accounts,
+    exchangeRate,
+    walletLinkedTxIds,
+    now,
+  });
+
+  if (!shouldSendMidMonthAlert({ now, lastNotifiedMonth, comparison })) return;
+
+  const converted = `$${Number(comparison.thisConverted || 0).toFixed(2)}`;
+  const spent =
+    comparison.thisSpentUsd == null
+      ? null
+      : `$${Number(comparison.thisSpentUsd).toFixed(2)}`;
+
+  let body;
+  if (comparison.convertedAhead && comparison.spentAhead && spent) {
+    body = i18n.t("notifications.usdFeelBoth", { converted, spent });
+  } else if (comparison.convertedAhead) {
+    body = i18n.t("notifications.usdFeelConverted", { amount: converted });
+  } else {
+    body = i18n.t("notifications.usdFeelSpent", { amount: spent || converted });
+  }
+
+  const sent = await notifySpendAlert({
+    title: i18n.t("notifications.usdFeelTitle"),
+    body,
+  });
+  if (sent) {
+    await AsyncStorage.setItem(MID_MONTH_ALERT_KEY, midMonthAlertMonthKey(now));
+  }
 }
 
 async function notifyDueBills(bills) {

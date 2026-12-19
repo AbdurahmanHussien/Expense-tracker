@@ -218,7 +218,7 @@ function ManageTransaction({ route, navigation }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       // After saving, offer template save for new transactions
-      if (!isEditing && localTx.description?.trim()) {
+      if (!isEditing && localTx.type !== "transfer" && localTx.description?.trim()) {
         setPendingTxForTemplate(localTx);
         setTemplateName(localTx.description);
         setShowTemplateSave(true);

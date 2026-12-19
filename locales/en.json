@@ -82,7 +82,8 @@
     "failedSave": "Failed to save transaction",
     "failedDelete": "Failed to delete transaction",
     "notes": "Notes",
-    "notesPlaceholder": "Searchable notes (optional)"
+    "notesPlaceholder": "Searchable notes (optional)",
+    "transferSetupError": "Need exactly one USD account, one EGP account, and an exchange rate to convert."
   },
   "accounts": {
     "totalBalanceEgp": "Total Balance",
@@ -171,7 +172,11 @@
     "billDueTodayTitle": "Bill due today",
     "billDueTodayBody": "{{name}} is due today.",
     "billDueTomorrowTitle": "Bill due tomorrow",
-    "billDueTomorrowBody": "{{name}} is due tomorrow."
+    "billDueTomorrowBody": "{{name}} is due tomorrow.",
+    "usdFeelTitle": "This month is ahead of last month",
+    "usdFeelConverted": "You converted {{amount}} so far, more than last month.",
+    "usdFeelSpent": "You spent about {{amount}} so far, more than last month.",
+    "usdFeelBoth": "You converted {{converted}} and spent about {{spent}}, both more than last month."
   },
   "search": {
     "placeholder": "Search transactions...",
@@ -541,6 +546,14 @@
   },
   "topThings": {
     "title": "Top things"
+  },
+  "usdFeel": {
+    "approx": "≈ {{amount}}",
+    "monthTitle": "This month in dollars",
+    "usdIncome": "Received {{amount}}",
+    "usdConverted": "Converted {{amount}}",
+    "egpSpent": "Spent {{amount}} EGP",
+    "usdSpent": "Spent ≈ {{amount}}"
   },
   "askSpendWise": {
     "title": "Ask SpendWise",

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
 import { AppContext } from "../../store/app-context";
 import { categoryLabel } from "../../utils/categoryLabel";
+import { usdEquivalentLabel } from "../../utils/usdFeel";
 
 const ExpenseItem = memo(function ExpenseItem({
   id,
@@ -21,7 +22,7 @@ const ExpenseItem = memo(function ExpenseItem({
   splitCount,
 }) {
   const navigation = useNavigation();
-  const { accounts, categories, tags } = useContext(AppContext);
+  const { accounts, categories, tags, exchangeRate } = useContext(AppContext);
   const { t } = useTranslation();
   const { theme } = useTheme();
   const colors = theme.colors;
@@ -76,6 +77,10 @@ const ExpenseItem = memo(function ExpenseItem({
     ? accountMap[transfer_to_account_id]?.name || ""
     : "";
   const category = category_id ? categoryMap[category_id] : null;
+  const usdLabel =
+    type === "expense" && accountCurrency === "EGP"
+      ? usdEquivalentLabel(amount, exchangeRate)
+      : null;
 
   const onPressIn = useCallback(() => {
     Animated.spring(scaleAnim, {
@@ -197,6 +202,9 @@ const ExpenseItem = memo(function ExpenseItem({
             {amount.toFixed(2)}
           </Text>
           <Text style={styles.currency}>{accountCurrency}</Text>
+          {usdLabel ? (
+            <Text style={styles.usdApprox}>{t("usdFeel.approx", { amount: usdLabel })}</Text>
+          ) : null}
         </View>
       </Animated.View>
     </Pressable>
@@ -297,6 +305,12 @@ const getStyles = (colors) =>
     currency: {
       fontSize: 10,
       fontWeight: "600",
+      color: colors.gray500,
+      marginTop: 1,
+    },
+    usdApprox: {
+      fontSize: 10,
+      fontWeight: "700",
       color: colors.gray500,
       marginTop: 1,
     },

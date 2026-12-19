@@ -15,6 +15,12 @@ import { getFormattedDate, parseLocalDate } from "../../utils/date";
 import { AppContext } from "../../store/app-context";
 import { fetchUsdToEgpRate, convertCurrency } from "../../utils/currency";
 import { categoryLabel } from "../../utils/categoryLabel";
+import {
+  canSaveUsdToEgpTransfer,
+  findUsdEgpAccounts,
+  transferDescription,
+  usdToEgpReceived,
+} from "../../utils/usdFeel";
 
 function TransactionForm({
   submitButtonLabel,
@@ -25,10 +31,10 @@ function TransactionForm({
   initialTagIds,
   initialSplits,
 }) {
-  const { accounts, categories } = useContext(AppContext);
+  const { accounts, categories, exchangeRate: contextRate } = useContext(AppContext);
   const { theme } = useTheme();
   const colors = theme.colors;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const TYPES = [
     {
@@ -126,8 +132,12 @@ function TransactionForm({
   const [exchangeRate, setExchangeRate] = useState(null);
   const [rateLoading, setRateLoading] = useState(false);
   const [rateError, setRateError] = useState(null);
+  const [transferSetupError, setTransferSetupError] = useState(false);
 
   const isTransfer = inputs.type.value === "transfer";
+  const isExistingTx = Boolean(defaultValues?.id);
+  const autoUsdToEgp = isTransfer && !isExistingTx;
+  const usdEgpAccounts = findUsdEgpAccounts(accounts);
 
   const fromAccount = accounts.find((a) => a.id === inputs.account_id.value);
   const toAccount = accounts.find(
@@ -140,6 +150,8 @@ function TransactionForm({
     toAccount != null &&
     fromAccount != null &&
     fromCurrency !== toCurrency;
+  const showUsdToEgpConversion = autoUsdToEgp ? Boolean(usdEgpAccounts) : isCrossCurrency;
+  const amountCurrency = autoUsdToEgp ? "USD" : isCrossCurrency ? fromCurrency : fromAccount?.currency || "EGP";
 
   const loadRate = useCallback(async () => {
     setRateLoading(true);
@@ -155,15 +167,32 @@ function TransactionForm({
   }, []);
 
   useEffect(() => {
-    if (isCrossCurrency) {
+    if (showUsdToEgpConversion) {
       loadRate();
     }
-  }, [isCrossCurrency, loadRate]);
+  }, [showUsdToEgpConversion, loadRate]);
 
-  const receivedAmount =
-    isCrossCurrency && exchangeRate && inputs.amount.value
-      ? convertCurrency(+inputs.amount.value, fromCurrency, toCurrency, exchangeRate)
+  useEffect(() => {
+    if (!autoUsdToEgp || !usdEgpAccounts) return;
+    setInputs((cur) => ({
+      ...cur,
+      account_id: { value: usdEgpAccounts.usdAccount.id, isValid: true },
+      transfer_to_account_id: { value: usdEgpAccounts.egpAccount.id, isValid: true },
+    }));
+    setTransferSetupError(false);
+  }, [autoUsdToEgp, usdEgpAccounts?.usdAccount?.id, usdEgpAccounts?.egpAccount?.id]);
+
+  const rateForSave = exchangeRate || contextRate;
+  const autoReceivedAmount =
+    autoUsdToEgp && usdEgpAccounts
+      ? usdToEgpReceived(+inputs.amount.value, rateForSave)
       : null;
+  const receivedAmount =
+    autoUsdToEgp
+      ? autoReceivedAmount
+      : isCrossCurrency && rateForSave && inputs.amount.value
+        ? convertCurrency(+inputs.amount.value, fromCurrency, toCurrency, rateForSave)
+        : null;
 
   function inputChangeHandler(inputIdentifier, value) {
     setInputs((cur) => ({
@@ -177,31 +206,52 @@ function TransactionForm({
       ...cur,
       type: { value: type, isValid: true },
       ...(type === "transfer"
-        ? { category_id: { value: null, isValid: true } }
+        ? {
+            category_id: { value: null, isValid: true },
+            ...(!isExistingTx && usdEgpAccounts
+              ? {
+                  account_id: { value: usdEgpAccounts.usdAccount.id, isValid: true },
+                  transfer_to_account_id: {
+                    value: usdEgpAccounts.egpAccount.id,
+                    isValid: true,
+                  },
+                }
+              : {}),
+          }
         : {}),
     }));
   }
 
   function submitHandler() {
+    const generatedDescription = autoUsdToEgp
+      ? transferDescription(i18n.language)
+      : inputs.description.value;
+
     const txData = {
       type: inputs.type.value,
       amount: +inputs.amount.value,
       date: parseLocalDate(inputs.date.value),
-      description: inputs.description.value,
-      account_id: inputs.account_id.value,
+      description: generatedDescription,
+      account_id: autoUsdToEgp && usdEgpAccounts
+        ? usdEgpAccounts.usdAccount.id
+        : inputs.account_id.value,
       transfer_to_account_id: isTransfer
-        ? inputs.transfer_to_account_id.value
+        ? (autoUsdToEgp && usdEgpAccounts
+            ? usdEgpAccounts.egpAccount.id
+            : inputs.transfer_to_account_id.value)
         : null,
       category_id: !isTransfer ? inputs.category_id.value : null,
-      received_amount: isCrossCurrency && receivedAmount != null
-        ? receivedAmount
-        : null,
+      received_amount: autoUsdToEgp
+        ? usdToEgpReceived(+inputs.amount.value, rateForSave)
+        : isCrossCurrency && receivedAmount != null
+          ? receivedAmount
+          : null,
       notes: inputs.notes.value.trim() || null,
     };
 
     const amountIsValid = !isNaN(txData.amount) && txData.amount > 0;
     const dateIsValid = txData.date instanceof Date && !isNaN(txData.date);
-    const descriptionIsValid = txData.description.trim().length > 0;
+    const descriptionIsValid = autoUsdToEgp || txData.description.trim().length > 0;
     const accountIsValid = txData.account_id !== null;
     const transferAccountIsValid =
       !isTransfer ||
@@ -220,6 +270,15 @@ function TransactionForm({
           isValid: transferAccountIsValid,
         },
       }));
+      return;
+    }
+
+    if (
+      autoUsdToEgp &&
+      (!canSaveUsdToEgpTransfer({ accounts, exchangeRate: rateForSave }) ||
+        txData.received_amount == null)
+    ) {
+      setTransferSetupError(true);
       return;
     }
 
@@ -284,7 +343,9 @@ function TransactionForm({
       {/* ── Amount Card ── */}
       <View style={styles.amountCard}>
         <Text style={styles.amountLabel}>
-          {isCrossCurrency ? t("form.amountCurrency", { currency: fromCurrency }) : t("form.amount")}
+          {autoUsdToEgp || isCrossCurrency
+            ? t("form.amountCurrency", { currency: amountCurrency })
+            : t("form.amount")}
         </Text>
         <View style={styles.amountRow}>
           <Input
@@ -301,13 +362,13 @@ function TransactionForm({
             errorMessage={t("form.errorAmount")}
           />
           <Text style={[styles.currencySymbol, { color: selectedType?.color }]}>
-            {isCrossCurrency ? fromCurrency : (fromAccount?.currency || "EGP")}
+            {amountCurrency}
           </Text>
         </View>
       </View>
 
       {/* ── Currency Conversion Panel ── */}
-      {isCrossCurrency && (
+      {showUsdToEgpConversion && (
         <View style={styles.conversionCard}>
           <View style={styles.conversionHeader}>
             <Ionicons name="swap-horizontal" size={18} color={colors.transfer500} />
@@ -325,19 +386,19 @@ function TransactionForm({
             <Text style={styles.rateError}>{rateError}</Text>
           )}
 
-          {exchangeRate && !rateLoading && (
+          {rateForSave && (
             <>
               <View style={styles.rateRow}>
                 <Text style={styles.rateLabel}>{t("form.exchangeRate")}</Text>
                 <Text style={styles.rateValue}>
-                  1 USD = {exchangeRate.toFixed(2)} EGP
+                  1 USD = {rateForSave.toFixed(2)} EGP
                 </Text>
               </View>
 
               {receivedAmount != null && inputs.amount.value !== "" && (
                 <View style={styles.conversionResult}>
                   <View style={styles.conversionFrom}>
-                    <Text style={styles.conversionCurrency}>{fromCurrency}</Text>
+                    <Text style={styles.conversionCurrency}>{autoUsdToEgp ? "USD" : fromCurrency}</Text>
                     <Text style={styles.conversionAmount}>
                       {(+inputs.amount.value).toFixed(2)}
                     </Text>
@@ -346,7 +407,7 @@ function TransactionForm({
                     <Ionicons name="arrow-forward" size={20} color={colors.transfer500} />
                   </View>
                   <View style={styles.conversionTo}>
-                    <Text style={styles.conversionCurrency}>{toCurrency}</Text>
+                    <Text style={styles.conversionCurrency}>{autoUsdToEgp ? "EGP" : toCurrency}</Text>
                     <Text style={[styles.conversionAmount, { color: colors.transfer500 }]}>
                       {receivedAmount.toFixed(2)}
                     </Text>
@@ -356,7 +417,7 @@ function TransactionForm({
             </>
           )}
 
-          {rateLoading && !exchangeRate && (
+          {rateLoading && !rateForSave && (
             <View style={styles.rateLoadingRow}>
               <ActivityIndicator size="small" color={colors.primary400} />
               <Text style={styles.rateLoadingText}>{t("form.fetchingRate")}</Text>
@@ -369,19 +430,21 @@ function TransactionForm({
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>{t("form.details")}</Text>
 
-        <Input
-          label={t("form.description")}
-          textInputConfig={{
-            multiline: true,
-            scrollEnabled: false,
-            onChangeText: inputChangeHandler.bind(this, "description"),
-            value: inputs.description.value,
-            placeholder: t("form.descriptionPlaceholder"),
-          }}
-          multiline={true}
-          isInvalid={!inputs.description.isValid}
-          errorMessage={t("form.errorDescription")}
-        />
+        {!autoUsdToEgp && (
+          <Input
+            label={t("form.description")}
+            textInputConfig={{
+              multiline: true,
+              scrollEnabled: false,
+              onChangeText: inputChangeHandler.bind(this, "description"),
+              value: inputs.description.value,
+              placeholder: t("form.descriptionPlaceholder"),
+            }}
+            multiline={true}
+            isInvalid={!inputs.description.isValid}
+            errorMessage={t("form.errorDescription")}
+          />
+        )}
 
         <Input
           label={t("form.notes")}
@@ -410,7 +473,18 @@ function TransactionForm({
           {isTransfer ? t("form.accounts") : t("form.account")}
         </Text>
 
-        {isTransfer ? (
+        {isTransfer && autoUsdToEgp ? (
+          <>
+            {usdEgpAccounts ? (
+              <Text style={styles.autoTransferPath}>
+                {usdEgpAccounts.usdAccount.name} → {usdEgpAccounts.egpAccount.name}
+              </Text>
+            ) : null}
+            {transferSetupError && (
+              <Text style={styles.inlineError}>{t("form.transferSetupError")}</Text>
+            )}
+          </>
+        ) : isTransfer ? (
           <>
             <Picker
               label={t("form.from")}
@@ -951,6 +1025,13 @@ const getStyles = (colors) =>
       fontWeight: "500",
       marginTop: 2,
       marginLeft: 4,
+    },
+    autoTransferPath: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.gray800,
+      paddingVertical: 8,
+      paddingHorizontal: 4,
     },
 
     /* ── Action Buttons ── */
