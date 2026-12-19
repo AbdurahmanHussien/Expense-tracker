@@ -17,6 +17,8 @@ import { convertToEgp } from "../utils/currency";
 import CategoryChart from "../components/ExpensesOutput/CategoryChart";
 import InsightsCard from "../components/ExpensesOutput/InsightsCard";
 import HealthScoreCard from "../components/ExpensesOutput/HealthScoreCard";
+import SafeToSpendCard from "../components/ExpensesOutput/SafeToSpendCard";
+import { computeSafeToSpend } from "../utils/safeToSpend";
 
 export default function Analytics() {
   const [selectedPeriod, setSelectedPeriod] = useState(0);
@@ -82,6 +84,15 @@ export default function Analytics() {
       ? t("analytics.noExpensesSuffix", { label: periodLabel })
       : t("analytics.noExpensesYet");
 
+  const safeToSpend = computeSafeToSpend({
+    budgets,
+    transactions,
+    categories,
+    accounts,
+    exchangeRate,
+    now: new Date(),
+  });
+
   return (
     <ScrollView
       style={styles.scrollView}
@@ -145,6 +156,10 @@ export default function Analytics() {
         accounts={accounts}
         exchangeRate={exchangeRate}
       />
+
+      {safeToSpend.visible ? (
+        <SafeToSpendCard daily={safeToSpend.daily} spentToday={safeToSpend.spentToday} />
+      ) : null}
 
       {/* ── Quick Stats ── */}
       <View style={styles.statsRow}>

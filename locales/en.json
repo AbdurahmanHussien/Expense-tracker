@@ -130,6 +130,11 @@
     "period7d": "7 Days",
     "period2w": "2 Weeks"
   },
+  "safeToSpend": {
+    "title": "Safe to spend today",
+    "amount": "{{amount}} EGP",
+    "spentToday": "Spent today: {{amount}} EGP"
+  },
   "language": {
     "selectLanguage": "Select Language",
     "restartTitle": "Restart Required",

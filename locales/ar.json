@@ -130,6 +130,11 @@
     "period7d": "7 أيام",
     "period2w": "اسبوعين"
   },
+  "safeToSpend": {
+    "title": "آمن للإنفاق اليوم",
+    "amount": "{{amount}} ج.م",
+    "spentToday": "أُنفق اليوم: {{amount}} ج.م"
+  },
   "language": {
     "selectLanguage": "اختر اللغة",
     "restartTitle": "يجب إعادة التشغيل",
