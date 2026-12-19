@@ -330,5 +330,17 @@
     "light": "فاتح",
     "dark": "داكن",
     "system": "تلقائي"
+  },
+  "askSpendWise": {
+    "title": "اسأل SpendWise",
+    "placeholder": "اسأل عن هذا الشهر...",
+    "promptWhere": "راحت فلوسي فين؟",
+    "promptLeft": "فاضل كام الشهر ده؟",
+    "promptRoast": "اتريق عليا",
+    "noKey": "ضيف مفتاح Gemini من الإعدادات عشان تقدر تدردش.",
+    "openSettings": "افتح الإعدادات",
+    "dailyLimit": "خلصت الـ 30 رسالة بتاعة النهارده. جرّب بكرة.",
+    "sendFailed": "مقدرتش أجيب رد. جرّب تاني.",
+    "emptyHint": "اسأل عن مصروفات الشهر ده."
   }
 }

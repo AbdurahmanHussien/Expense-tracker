@@ -39,6 +39,7 @@ import SavingsGoals from "./screens/SavingsGoals";
 import RecurringTransactions, { advanceDate } from "./screens/RecurringTransactions";
 import BillReminders from "./screens/BillReminders";
 import Settings from "./screens/Settings";
+import AskSpendWise from "./screens/AskSpendWise";
 
 import IconButton from "./components/UI/IconButton";
 import LoadingOverlay from "./components/UI/LoadingOverlay";
@@ -398,6 +399,15 @@ function Root({ initialLanguage }) {
             <Stack.Screen
               name="Settings"
               component={Settings}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="AskSpendWise"
+              component={AskSpendWise}
               options={{
                 ...TransitionPresets.ModalSlideFromBottomIOS,
                 gestureEnabled: true,

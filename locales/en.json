@@ -330,5 +330,17 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System"
+  },
+  "askSpendWise": {
+    "title": "Ask SpendWise",
+    "placeholder": "Ask about this month...",
+    "promptWhere": "Where did my money go?",
+    "promptLeft": "What's left this month?",
+    "promptRoast": "Roast me",
+    "noKey": "Add a Gemini key in Settings to chat.",
+    "openSettings": "Open Settings",
+    "dailyLimit": "You've used today's 30 chat messages. Try again tomorrow.",
+    "sendFailed": "Couldn't get an answer. Try again.",
+    "emptyHint": "Ask about this month's spending."
   }
 }

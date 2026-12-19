@@ -213,6 +213,18 @@ export default function Analytics() {
         </View>
       )}
 
+      {/* ── Ask SpendWise ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("AskSpendWise")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: colors.primary400 + "18" }]}>
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primary400} />
+        </View>
+        <Text style={styles.manageBtnText}>{t("askSpendWise.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
       {/* ── Manage Categories ── */}
       <Pressable
         style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
