@@ -1,5 +1,5 @@
 import { useLayoutEffect, useContext, useState, useEffect } from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform, Keyboard } from "react-native";
+import { View, Text, StyleSheet, Pressable, KeyboardAvoidingView, Platform, Keyboard, Alert, TextInput, Modal } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import * as Haptics from "expo-haptics";
@@ -7,13 +7,27 @@ import { LinearGradient } from "expo-linear-gradient";
 import IconButton from "../components/UI/IconButton";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
+import { ScrollView } from "react-native-gesture-handler";
+
 import TransactionForm from "../components/ManageExpense/ExpenseForm";
 import {
   insertTransaction,
   updateTransaction as updateTransactionDB,
   deleteTransaction as deleteTransactionDB,
+  fetchTagsForTransaction,
+  setTagsForTransaction,
+  fetchPhotosForTransaction,
+  insertPhoto,
+  deletePhoto,
+  deletePhotosForTransaction,
+  fetchSplitsForTransaction,
+  setSplitsForTransaction,
+  deleteSplitsForTransaction,
+  insertTemplate as insertTemplateDB,
 } from "../utils/database";
-import { scheduleBudgetWarningNotification } from "../utils/notifications";
+import { scheduleBudgetWarningNotification, scheduleAnomalyNotification } from "../utils/notifications";
+import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
+import { getLocalDateString } from "../utils/date";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
 import ErrorOverlay from "../components/UI/ErrorOverlay";
 
@@ -25,8 +39,14 @@ function ManageTransaction({ route, navigation }) {
   const colors = theme.colors;
   const { t } = useTranslation();
 
+  // Template save modal
+  const [showTemplateSave, setShowTemplateSave] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [pendingTxForTemplate, setPendingTxForTemplate] = useState(null);
+
   const editedTxId = route.params?.transactionId;
   const initialType = route.params?.initialType;
+  const templateData = route.params?.templateData;
   const isEditing = !!editedTxId;
   const appCtx = useContext(AppContext);
   const styles = getStyles(colors);
@@ -35,12 +55,42 @@ function ManageTransaction({ route, navigation }) {
 
   const defaultValues = selectedTx
     ? selectedTx
-    : initialType
-      ? { type: initialType }
-      : undefined;
+    : templateData
+      ? templateData
+      : initialType
+        ? { type: initialType }
+        : undefined;
+
+  // Load related data for editing
+  const [initialTagIds, setInitialTagIds] = useState([]);
+  const [initialPhotos, setInitialPhotos] = useState([]);
+  const [initialSplits, setInitialSplits] = useState([]);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setInitialTagIds([]);
+      setInitialPhotos([]);
+      setInitialSplits([]);
+      return;
+    }
+    if (!editedTxId) return;
+    setInitialTagIds([]);
+    setInitialPhotos([]);
+    setInitialSplits([]);
+    (async () => {
+      try {
+        const tags = await fetchTagsForTransaction(editedTxId);
+        setInitialTagIds(tags.map((t) => t.id));
+        const photos = await fetchPhotosForTransaction(editedTxId);
+        setInitialPhotos(photos);
+        const splits = await fetchSplitsForTransaction(editedTxId);
+        setInitialSplits(splits);
+      } catch (e) { console.warn("Load related data failed", e); }
+    })();
+  }, [isEditing, editedTxId]);
 
   useLayoutEffect(() => {
-    const type = selectedTx?.type || initialType || "expense";
+    const type = selectedTx?.type || templateData?.type || initialType || "expense";
     const titles = {
       expense: isEditing ? t("nav.editExpense") : t("nav.addExpense"),
       income: isEditing ? t("nav.editIncome") : t("nav.addIncome"),
@@ -49,7 +99,7 @@ function ManageTransaction({ route, navigation }) {
     navigation.setOptions({
       title: titles[type] || (isEditing ? t("nav.editTransaction") : t("nav.addTransaction")),
     });
-  }, [navigation, isEditing, selectedTx, initialType, t]);
+  }, [navigation, isEditing, selectedTx, initialType, templateData, t]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -74,6 +124,10 @@ function ManageTransaction({ route, navigation }) {
   async function deleteHandler() {
     setIsSubmitting(true);
     try {
+      // Clean up related data
+      await deletePhotosForTransaction(editedTxId);
+      await deleteSplitsForTransaction(editedTxId);
+      await setTagsForTransaction(editedTxId, []);
       await deleteTransactionDB(editedTxId);
       appCtx.deleteTransaction(editedTxId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -88,12 +142,12 @@ function ManageTransaction({ route, navigation }) {
     navigation.goBack();
   }
 
-  async function confirmHandler(txData) {
+  async function confirmHandler(txData, extras = {}) {
     setIsSubmitting(true);
     try {
       const dbData = {
         ...txData,
-        date: txData.date.toISOString().slice(0, 10),
+        date: getLocalDateString(txData.date),
       };
 
       let newId = editedTxId;
@@ -103,6 +157,40 @@ function ManageTransaction({ route, navigation }) {
       } else {
         newId = await insertTransaction(dbData);
         appCtx.addTransaction({ ...txData, id: newId });
+      }
+
+      // Save tags (always sync; empty array clears links)
+      if (extras.tagIds != null) {
+        await setTagsForTransaction(newId, extras.tagIds);
+      }
+
+      // Save photos: on edit, remove DB rows the user deleted; keep existing ids; insert new URIs only
+      if (extras.photos != null) {
+        const list = extras.photos;
+        if (isEditing) {
+          const before = await fetchPhotosForTransaction(newId);
+          const keepIds = new Set(list.filter((p) => p.id).map((p) => p.id));
+          for (const row of before) {
+            if (!keepIds.has(row.id)) {
+              await deletePhoto(row.id);
+            }
+          }
+        }
+        for (const photo of list) {
+          if (!photo.id) {
+            await insertPhoto(newId, photo.photo_uri);
+          }
+        }
+      }
+
+      // Save splits
+      if (extras.splits && extras.splits.length > 0) {
+        const validSplits = extras.splits.filter((s) => s.person_name?.trim());
+        if (validSplits.length > 0) {
+          await setSplitsForTransaction(newId, validSplits);
+        }
+      } else if (isEditing) {
+        await deleteSplitsForTransaction(newId);
       }
 
       // Check budget thresholds if it is an expense in categorized transaction
@@ -116,16 +204,11 @@ function ManageTransaction({ route, navigation }) {
           const currentMonth = txData.date.getMonth();
           const currentYear = txData.date.getFullYear();
 
-          // Calculate total expense for this category in the current month (INCLUDING the newly saved one)
-          // Use appCtx.transactions which has just been updated (or we added to it), but wait, the context update might be async or delayed in state.
-          // Let's compute directly from the existing state + the diff.
-
           let previousTotal = 0;
           appCtx.transactions.forEach(tx => {
             if (tx.type === "expense" && tx.category_id === txData.category_id) {
               const d = new Date(tx.date);
               if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-                // If editing, don't double count the old amount
                 if (isEditing && tx.id === editedTxId) return;
                 previousTotal += tx.amount;
               }
@@ -153,7 +236,47 @@ function ManageTransaction({ route, navigation }) {
         }
       }
 
+      // Smart anomaly detection (only for new expenses)
+      if (!isEditing && txData.type === "expense") {
+        const dailyAnomaly = detectDailyAnomaly(appCtx.transactions, txData);
+        if (dailyAnomaly) {
+          scheduleAnomalyNotification(
+            t("anomaly.dailyTitle"),
+            t("anomaly.dailyBody", { ratio: dailyAnomaly.ratio })
+          );
+        }
+
+        if (txData.category_id) {
+          const catAnomaly = detectCategoryAnomaly(appCtx.transactions, txData.category_id, txData.amount);
+          if (catAnomaly) {
+            const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
+            scheduleAnomalyNotification(
+              t("anomaly.categoryTitle"),
+              t("anomaly.categoryBody", { category: catName, pct: catAnomaly.pct })
+            );
+          }
+        }
+
+        const largeAnomaly = detectLargeTransaction(appCtx.transactions, txData);
+        if (largeAnomaly) {
+          scheduleAnomalyNotification(
+            t("anomaly.largeTitle"),
+            t("anomaly.largeBody", { ratio: largeAnomaly.ratio })
+          );
+        }
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // After saving, offer template save for new transactions
+      if (!isEditing && txData.description?.trim()) {
+        setPendingTxForTemplate(txData);
+        setTemplateName(txData.description);
+        setShowTemplateSave(true);
+        setIsSubmitting(false);
+        return; // Don't navigate yet
+      }
+
       navigation.goBack();
     } catch (err) {
       setError(err.message || t("form.failedSave"));
@@ -161,7 +284,32 @@ function ManageTransaction({ route, navigation }) {
     }
   }
 
-  if (isSubmitting) {
+  async function saveAsTemplate() {
+    if (!pendingTxForTemplate || !templateName.trim()) {
+      setShowTemplateSave(false);
+      navigation.goBack();
+      return;
+    }
+    try {
+      const tmpl = {
+        name: templateName.trim(),
+        type: pendingTxForTemplate.type,
+        description: pendingTxForTemplate.description,
+        amount: pendingTxForTemplate.amount,
+        account_id: pendingTxForTemplate.account_id,
+        transfer_to_account_id: pendingTxForTemplate.transfer_to_account_id,
+        category_id: pendingTxForTemplate.category_id,
+        icon: "flash",
+        color: "#6366F1",
+      };
+      const id = await insertTemplateDB(tmpl);
+      appCtx.addTemplate({ id, ...tmpl, use_count: 0, created_at: new Date().toISOString() });
+    } catch (e) { console.warn("Template save failed", e); }
+    setShowTemplateSave(false);
+    navigation.goBack();
+  }
+
+  if (isSubmitting && !showTemplateSave) {
     return <LoadingOverlay />;
   }
   if (error && !isSubmitting) {
@@ -190,7 +338,7 @@ function ManageTransaction({ route, navigation }) {
           contentContainerStyle={[
             styles.contentContainer,
             { paddingBottom: keyboardSpace > 0 ? keyboardSpace + 20 : 80 },
-            isEditing && { paddingTop: 60 } // add top padding when editing so form fields aren't hidden behind the floating button
+            isEditing && { paddingTop: 60 }
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -201,6 +349,9 @@ function ManageTransaction({ route, navigation }) {
             onSubmit={confirmHandler}
             submitButtonLabel={isEditing ? t("common.update") : t("common.add")}
             defaultValues={defaultValues}
+            initialTagIds={initialTagIds}
+            initialPhotos={initialPhotos}
+            initialSplits={initialSplits}
           />
 
           <View style={{ height: 40 }} />
@@ -220,6 +371,36 @@ function ManageTransaction({ route, navigation }) {
           </Pressable>
         </View>
       )}
+
+      {/* Template save modal */}
+      <Modal visible={showTemplateSave} transparent animationType="fade">
+        <View style={styles.templateOverlay}>
+          <View style={styles.templateCard}>
+            <Ionicons name="flash" size={32} color={colors.accent500} />
+            <Text style={styles.templateTitle}>{t("templates.saveTitle")}</Text>
+            <Text style={styles.templateSubtitle}>{t("templates.saveSubtitle")}</Text>
+            <TextInput
+              style={styles.templateInput}
+              value={templateName}
+              onChangeText={setTemplateName}
+              placeholder={t("templates.namePlaceholder")}
+              placeholderTextColor={colors.gray500}
+            />
+            <View style={styles.templateBtns}>
+              <Pressable style={styles.templateSaveBtn} onPress={saveAsTemplate}>
+                <Ionicons name="bookmark" size={16} color="#FFF" />
+                <Text style={styles.templateSaveBtnText}>{t("common.save")}</Text>
+              </Pressable>
+              <Pressable
+                style={styles.templateSkipBtn}
+                onPress={() => { setShowTemplateSave(false); navigation.goBack(); }}
+              >
+                <Text style={[styles.templateSkipText, { color: colors.gray500 }]}>{t("templates.skip")}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -258,5 +439,77 @@ const getStyles = (colors) =>
     deleteButtonPressed: {
       opacity: 0.7,
       transform: [{ scale: 0.95 }],
+    },
+    // Template save modal
+    templateOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.45)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    templateCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 28,
+      padding: 28,
+      alignItems: "center",
+      width: "100%",
+      maxWidth: 340,
+      gap: 10,
+      elevation: 8,
+      shadowColor: "#000",
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.15,
+    },
+    templateTitle: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.gray800,
+      textAlign: "center",
+    },
+    templateSubtitle: {
+      fontSize: 13,
+      color: colors.gray500,
+      textAlign: "center",
+      marginBottom: 6,
+    },
+    templateInput: {
+      width: "100%",
+      backgroundColor: colors.gray100,
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: colors.gray800,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    templateBtns: {
+      width: "100%",
+      gap: 8,
+      marginTop: 6,
+    },
+    templateSaveBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      backgroundColor: colors.primary500,
+      borderRadius: 14,
+      paddingVertical: 13,
+    },
+    templateSaveBtnText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: "#FFF",
+    },
+    templateSkipBtn: {
+      alignItems: "center",
+      paddingVertical: 10,
+    },
+    templateSkipText: {
+      fontSize: 14,
+      fontWeight: "600",
     },
   });

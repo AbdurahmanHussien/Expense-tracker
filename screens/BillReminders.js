@@ -15,6 +15,7 @@ import {
     deleteBill as deleteBillDB,
     insertTransaction,
 } from "../utils/database";
+import { getLocalDateString } from "../utils/date";
 
 const ICON_OPTIONS = [
     "receipt", "flash", "water", "wifi", "phone-portrait", "home",
@@ -129,7 +130,7 @@ export default function BillReminders({ navigation }) {
                             amount: bill.amount || 0, account_id: accounts[0].id,
                             transfer_to_account_id: null, category_id: null,
                             received_amount: null,
-                            date: now.toISOString().slice(0, 10),
+                            date: getLocalDateString(now),
                         };
                         const id = await insertTransaction(txData);
                         addTransaction({ ...txData, id, date: now });
