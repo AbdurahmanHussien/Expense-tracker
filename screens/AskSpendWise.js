@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import * as Haptics from "expo-haptics";
@@ -52,20 +53,22 @@ function AskSpendWise({ navigation }) {
     navigation.setOptions({ title: t("askSpendWise.title") });
   }, [navigation, t]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadGate() {
-      const settings = await getAiCoachSettings();
-      const count = await getChatCount(getLocalDateString());
-      if (cancelled) return;
-      setHasKey(Boolean(settings.apiKey));
-      setAtLimit(!canSendChat(count));
-    }
-    loadGate();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      async function loadGate() {
+        const settings = await getAiCoachSettings();
+        const count = await getChatCount(getLocalDateString());
+        if (cancelled) return;
+        setHasKey(Boolean(settings.apiKey));
+        setAtLimit(!canSendChat(count));
+      }
+      loadGate();
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
 
   function openSettings() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

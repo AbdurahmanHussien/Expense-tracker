@@ -156,6 +156,7 @@ export async function composeSpendNotification({
   summary,
   apiKey,
   enabled = true,
+  totalsComplete = true,
   t,
   generate = generateGeminiText,
   largeRatio,
@@ -165,7 +166,7 @@ export async function composeSpendNotification({
     source: "fallback",
   });
 
-  if (enabled === false || !hasApiKey(apiKey)) {
+  if (enabled === false || totalsComplete === false || !hasApiKey(apiKey)) {
     return fallback();
   }
 

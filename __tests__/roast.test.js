@@ -314,6 +314,24 @@ test("compose sends the roast prompt and api key to generate", async () => {
   expect(args.prompt).toMatch(/en/);
 });
 
+test("incomplete USD totals use fallback even with a key", async () => {
+  const t = (key) => key;
+  const generate = jest.fn(async () => ({
+    ok: true,
+    text: "{\"title\":\"AI\",\"body\":\"Nope\"}",
+  }));
+  const result = await composeSpendNotification({
+    summary: { language: "en", signals: ["daily_3x"], ratio: 3, todayTotal: 400 },
+    apiKey: "k",
+    enabled: true,
+    totalsComplete: false,
+    t,
+    generate,
+  });
+  expect(result.source).toBe("fallback");
+  expect(generate).not.toHaveBeenCalled();
+});
+
 test("disabled AI uses fallback even with a key", async () => {
   const t = (key) => key;
   const generate = jest.fn(async () => ({

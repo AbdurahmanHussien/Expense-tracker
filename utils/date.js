@@ -14,6 +14,10 @@ export function getFormattedDate(date) {
   return getLocalDateString(date);
 }
 
+export function transactionDayKey(date) {
+  return getLocalDateString(date);
+}
+
 export function getDateMinusDays(date, days) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - days);
 }

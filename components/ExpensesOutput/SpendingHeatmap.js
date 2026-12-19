@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
+import { txAmountInEgp } from "../../utils/money";
 
 const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -16,7 +17,7 @@ function getIntensityColor(amount, max, colors) {
     return "#EF4444";                   // red
 }
 
-export default function SpendingHeatmap({ transactions, selectedYear, selectedMonth }) {
+export default function SpendingHeatmap({ transactions, selectedYear, selectedMonth, accounts = [], exchangeRate }) {
     const { theme } = useTheme();
     const colors = theme.colors;
     const { t } = useTranslation();
@@ -34,12 +35,14 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
             const d = tx.date;
             if (d.getFullYear() !== selectedYear || d.getMonth() !== selectedMonth) return;
             const day = d.getDate();
-            map[day] = (map[day] || 0) + tx.amount;
+            const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+            if (amountEgp == null) return;
+            map[day] = (map[day] || 0) + amountEgp;
         });
 
         const maxDay = Math.max(1, ...Object.values(map));
         return { dayMap: map, maxDay, firstDow, daysInMonth: daysInM };
-    }, [transactions, selectedYear, selectedMonth]);
+    }, [transactions, selectedYear, selectedMonth, accounts, exchangeRate]);
 
     // Build grid cells (blanks + days)
     const cells = [];
@@ -121,12 +124,16 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
                             {selectedDayTxs.length === 0 ? (
                                 <Text style={styles.dayDetailEmpty}>{t("heatmap.noExpenses")}</Text>
                             ) : (
-                                selectedDayTxs.slice(0, 5).map((tx, i) => (
+                                selectedDayTxs.slice(0, 5).map((tx, i) => {
+                                    const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+                                    if (amountEgp == null) return null;
+                                    return (
                                     <View key={i} style={styles.dayDetailRow}>
                                         <Text style={styles.dayDetailDesc} numberOfLines={1}>{tx.description}</Text>
-                                        <Text style={styles.dayDetailAmount}>{tx.amount.toFixed(0)}</Text>
+                                        <Text style={styles.dayDetailAmount}>{amountEgp.toFixed(0)}</Text>
                                     </View>
-                                ))
+                                    );
+                                })
                             )}
                         </View>
                     )}

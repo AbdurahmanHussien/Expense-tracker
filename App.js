@@ -12,18 +12,7 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import i18n from "./utils/i18n";
 import { setupReminderNotification, notifySpendAlert } from "./utils/notifications";
 import { getLocalDateString, parseLocalDate } from "./utils/date";
-import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "./utils/anomalyDetection";
-import {
-  evaluateExpenseAlerts,
-  persistExpenseAlertSignals,
-} from "./utils/spendSignals";
-import {
-  buildRoastSummary,
-  composeSpendNotification,
-  getAiCoachSettings,
-} from "./utils/roast";
-import { txAmountInEgp } from "./utils/money";
-import { categoryLabel } from "./utils/categoryLabel";
+import { runNewExpenseAlert } from "./utils/expenseAlerts";
 import { billsToNotify } from "./utils/bills";
 import { fetchUsdToEgpRate } from "./utils/currency";
 
@@ -56,6 +45,7 @@ import {
   fetchGoals as fetchGoalsDB,
   fetchRecurring as fetchRecurringDB,
   fetchBills as fetchBillsDB,
+  fetchTemplates as fetchTemplatesDB,
   insertTransaction,
   updateRecurringNextDue,
   insertAccount,
@@ -221,6 +211,7 @@ function Root({ initialLanguage }) {
       const goals = await fetchGoalsDB();
       const recurring = await fetchRecurringDB();
       const bills = await fetchBillsDB();
+      const templates = await fetchTemplatesDB();
 
       appCtx.setAccounts(accounts);
       appCtx.setCategories(categories);
@@ -229,6 +220,7 @@ function Root({ initialLanguage }) {
       appCtx.setGoals(goals);
       appCtx.setRecurring(recurring);
       appCtx.setBills(bills);
+      appCtx.setTemplates(templates);
 
       try {
         await notifyDueBills(bills);
@@ -476,105 +468,16 @@ async function alertAutoLoggedExpense({
   budgets,
   exchangeRate,
 }) {
-  let budgetInput = null;
-  if (expense.category_id) {
-    const budget = budgets.find((b) => b.category_id === expense.category_id);
-    if (budget && budget.monthly_limit > 0) {
-      const currentMonth = expense.date.getMonth();
-      const currentYear = expense.date.getFullYear();
-      let previousTotal = 0;
-      transactions.forEach((tx) => {
-        if (tx.type === "expense" && tx.category_id === expense.category_id) {
-          const d = new Date(tx.date);
-          if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-            const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
-            if (amountEgp == null) return;
-            previousTotal += amountEgp;
-          }
-        }
-      });
-      const newAmountEgp = txAmountInEgp(expense, accounts, exchangeRate);
-      budgetInput = {
-        previousTotal,
-        newTotal: previousTotal + (newAmountEgp == null ? 0 : newAmountEgp),
-        limit: budget.monthly_limit,
-        categoryId: expense.category_id,
-      };
-    }
-  }
-
-  const dailyAnomaly = detectDailyAnomaly(
-    transactions,
+  await runNewExpenseAlert({
     expense,
-    accounts,
-    exchangeRate
-  );
-
-  let categoryAnomaly = null;
-  if (expense.category_id) {
-    const newAmountEgp = txAmountInEgp(expense, accounts, exchangeRate);
-    if (newAmountEgp != null) {
-      categoryAnomaly = detectCategoryAnomaly(
-        transactions,
-        expense.category_id,
-        newAmountEgp,
-        accounts,
-        exchangeRate
-      );
-    }
-  }
-
-  const largeAnomaly = detectLargeTransaction(
-    transactions,
-    expense,
-    accounts,
-    exchangeRate
-  );
-
-  const alert = await evaluateExpenseAlerts({
-    budget: budgetInput,
-    dailyAnomaly,
-    categoryAnomaly,
-    largeAnomaly,
-    categoryId: expense.category_id,
+    history: transactions,
     accounts,
     exchangeRate,
-    expense,
+    budgets,
+    categories,
+    t: i18n.t.bind(i18n),
+    language: i18n.language,
   });
-
-  if (alert?.strongest) {
-    const cat = categories.find((c) => c.id === expense.category_id);
-    const catName = cat ? categoryLabel(cat, i18n.t.bind(i18n)) : "";
-    const settings = await getAiCoachSettings();
-    const amountEgp = txAmountInEgp(expense, accounts, exchangeRate);
-    const summary = buildRoastSummary({
-      language: i18n.language,
-      amountEgp: amountEgp == null ? undefined : amountEgp,
-      category: catName,
-      description: expense.description,
-      todayTotal: dailyAnomaly?.todayTotal,
-      avgDaily: dailyAnomaly?.avgDaily,
-      ratio: dailyAnomaly?.ratio != null ? Number(dailyAnomaly.ratio) : undefined,
-      categoryMonthTotal: categoryAnomaly?.currentMonthTotal,
-      categoryUsual: categoryAnomaly?.avgMonthly,
-      budgetLimit: budgetInput?.limit,
-      budgetSpent: budgetInput?.newTotal,
-      budgetRemaining:
-        budgetInput != null ? budgetInput.limit - budgetInput.newTotal : undefined,
-      signals: alert.signals,
-    });
-    const copy = await composeSpendNotification({
-      summary,
-      apiKey: settings.apiKey,
-      enabled: settings.enabled,
-      t: i18n.t.bind(i18n),
-      largeRatio: largeAnomaly?.ratio,
-    });
-    const sent = await notifySpendAlert({ title: copy.title, body: copy.body });
-    if (sent) {
-      await persistExpenseAlertSignals(alert.signals);
-    }
-  }
 }
 
 function ThemedStatusBar() {

@@ -7,7 +7,7 @@ import DatePickerInput from "./DatePicker";
 import Picker from "../UI/Picker";
 import Button from "../UI/Button";
 import { useTheme } from "../../store/theme-context";
-import { getFormattedDate } from "../../utils/date";
+import { getFormattedDate, parseLocalDate } from "../../utils/date";
 import { AppContext } from "../../store/app-context";
 import { fetchUsdToEgpRate, convertCurrency } from "../../utils/currency";
 import { categoryLabel } from "../../utils/categoryLabel";
@@ -142,7 +142,7 @@ function TransactionForm({
     const txData = {
       type: inputs.type.value,
       amount: +inputs.amount.value,
-      date: new Date(inputs.date.value),
+      date: parseLocalDate(inputs.date.value),
       description: inputs.description.value,
       account_id: inputs.account_id.value,
       transfer_to_account_id: isTransfer

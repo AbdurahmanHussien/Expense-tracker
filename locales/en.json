@@ -166,9 +166,18 @@
   },
   "search": {
     "placeholder": "Search transactions...",
+    "hasPhotoHint": "Tip: type \"has:photo\" to find transactions with receipts",
     "all": "All",
     "results": "{{count}} results",
-    "clearAll": "Clear All"
+    "clearAll": "Clear All",
+    "dateRange": "Date Range",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "datePlaceholder": "Any date",
+    "presetThisMonth": "This month",
+    "presetLastMonth": "Last month",
+    "preset30d": "Last 30 days",
+    "preset90d": "Last 90 days"
   },
   "list": {
     "today": "Today",
@@ -240,6 +249,7 @@
     "freq_daily": "Daily",
     "freq_weekly": "Weekly",
     "freq_monthly": "Monthly",
+    "dueDay": "Due Day of Month",
     "dueIn": "Due in {{days}}d",
     "dueToday": "Due today!",
     "loggedAuto": "{{count}} recurring transaction(s) logged automatically"
@@ -342,5 +352,16 @@
     "dailyLimit": "You've used today's 30 chat messages. Try again tomorrow.",
     "sendFailed": "Couldn't get an answer. Try again.",
     "emptyHint": "Ask about this month's spending."
+  },
+  "templates": {
+    "saveTitle": "Save Template",
+    "saveSubtitle": "Save this transaction as a template for quick use later.",
+    "namePlaceholder": "Template Name (e.g. Morning Coffee)",
+    "skip": "Skip for now"
+  },
+  "subscriptions": {
+    "badge": "Sub",
+    "toggleLabel": "Subscription / renewal",
+    "toggleHint": "Show this item in the Subscriptions screen."
   }
 }

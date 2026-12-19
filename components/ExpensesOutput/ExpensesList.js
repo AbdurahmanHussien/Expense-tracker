@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import ExpenseItem from "./ExpenseItem";
 import { useTheme } from "../../store/theme-context";
+import { getLocalDateString, parseLocalDate, transactionDayKey } from "../../utils/date";
 
 function ExpensesList({ transactions }) {
   const { theme } = useTheme();
@@ -13,18 +14,21 @@ function ExpensesList({ transactions }) {
   // Group transactions by date
   const grouped = {};
   transactions.forEach((tx) => {
-    const dateKey = tx.date.toISOString().slice(0, 10);
+    const dateKey = transactionDayKey(tx.date);
     if (!grouped[dateKey]) grouped[dateKey] = [];
     grouped[dateKey].push(tx);
   });
 
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const todayDate = new Date();
+  const today = getLocalDateString(todayDate);
+  const yesterday = getLocalDateString(
+    new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1)
+  );
 
   function formatDateHeader(dateStr) {
     if (dateStr === today) return t("list.today");
     if (dateStr === yesterday) return t("list.yesterday");
-    const d = new Date(dateStr);
+    const d = parseLocalDate(dateStr);
     return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   }
 

@@ -25,13 +25,8 @@ import {
   deleteSplitsForTransaction,
   insertTemplate as insertTemplateDB,
 } from "../utils/database";
-import { notifySpendAlert } from "../utils/notifications";
-import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
-import { evaluateExpenseAlerts, persistExpenseAlertSignals } from "../utils/spendSignals";
-import { buildRoastSummary, composeSpendNotification, getAiCoachSettings } from "../utils/roast";
-import { getLocalDateString } from "../utils/date";
-import { txAmountInEgp } from "../utils/money";
-import { categoryLabel } from "../utils/categoryLabel";
+import { getLocalDateString, parseLocalDate } from "../utils/date";
+import { runNewExpenseAlert } from "../utils/expenseAlerts";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
 import ErrorOverlay from "../components/UI/ErrorOverlay";
 
@@ -149,18 +144,23 @@ function ManageTransaction({ route, navigation }) {
   async function confirmHandler(txData, extras = {}) {
     setIsSubmitting(true);
     try {
+      const localDate =
+        txData.date instanceof Date
+          ? parseLocalDate(getLocalDateString(txData.date))
+          : parseLocalDate(txData.date);
+      const localTx = { ...txData, date: localDate };
       const dbData = {
-        ...txData,
-        date: getLocalDateString(txData.date),
+        ...localTx,
+        date: getLocalDateString(localDate),
       };
 
       let newId = editedTxId;
       if (isEditing) {
         await updateTransactionDB(editedTxId, dbData);
-        appCtx.updateTransaction(editedTxId, txData);
+        appCtx.updateTransaction(editedTxId, localTx);
       } else {
         newId = await insertTransaction(dbData);
-        appCtx.addTransaction({ ...txData, id: newId });
+        appCtx.addTransaction({ ...localTx, id: newId });
       }
 
       // Save tags (always sync; empty array clears links)
@@ -198,108 +198,18 @@ function ManageTransaction({ route, navigation }) {
       }
 
       // One spend alert for new expenses only. Edits do not notify.
-      if (!isEditing && txData.type === "expense") {
-        let budgetInput = null;
-        if (txData.category_id) {
-          const budget = appCtx.budgets.find(b => b.category_id === txData.category_id);
-          if (budget && budget.monthly_limit > 0) {
-            const currentMonth = txData.date.getMonth();
-            const currentYear = txData.date.getFullYear();
-            let previousTotal = 0;
-            appCtx.transactions.forEach(tx => {
-              if (tx.type === "expense" && tx.category_id === txData.category_id) {
-                const d = new Date(tx.date);
-                if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-                  const amountEgp = txAmountInEgp(tx, appCtx.accounts, appCtx.exchangeRate);
-                  if (amountEgp == null) return;
-                  previousTotal += amountEgp;
-                }
-              }
-            });
-            const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
-            budgetInput = {
-              previousTotal,
-              newTotal: previousTotal + (newAmountEgp == null ? 0 : newAmountEgp),
-              limit: budget.monthly_limit,
-              categoryId: txData.category_id,
-            };
-          }
-        }
-
-        const dailyAnomaly = detectDailyAnomaly(
-          appCtx.transactions,
-          txData,
-          appCtx.accounts,
-          appCtx.exchangeRate
-        );
-
-        let categoryAnomaly = null;
-        if (txData.category_id) {
-          const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
-          if (newAmountEgp != null) {
-            categoryAnomaly = detectCategoryAnomaly(
-              appCtx.transactions,
-              txData.category_id,
-              newAmountEgp,
-              appCtx.accounts,
-              appCtx.exchangeRate
-            );
-          }
-        }
-
-        const largeAnomaly = detectLargeTransaction(
-          appCtx.transactions,
-          txData,
-          appCtx.accounts,
-          appCtx.exchangeRate
-        );
-
+      if (!isEditing && localTx.type === "expense") {
         try {
-          const savedExpense = { ...txData, id: newId };
-          const alert = await evaluateExpenseAlerts({
-            budget: budgetInput,
-            dailyAnomaly,
-            categoryAnomaly,
-            largeAnomaly,
-            categoryId: txData.category_id,
+          await runNewExpenseAlert({
+            expense: { ...localTx, id: newId },
+            history: appCtx.transactions,
             accounts: appCtx.accounts,
             exchangeRate: appCtx.exchangeRate,
-            expense: savedExpense,
+            budgets: appCtx.budgets,
+            categories: appCtx.categories,
+            t,
+            language: i18n.language,
           });
-
-          if (alert?.strongest) {
-            const cat = appCtx.categories.find((c) => c.id === txData.category_id);
-            const catName = cat ? categoryLabel(cat, t) : "";
-            const settings = await getAiCoachSettings();
-            const amountEgp = txAmountInEgp(savedExpense, appCtx.accounts, appCtx.exchangeRate);
-            const summary = buildRoastSummary({
-              language: i18n.language,
-              amountEgp: amountEgp == null ? undefined : amountEgp,
-              category: catName,
-              description: savedExpense.description,
-              todayTotal: dailyAnomaly?.todayTotal,
-              avgDaily: dailyAnomaly?.avgDaily,
-              ratio: dailyAnomaly?.ratio != null ? Number(dailyAnomaly.ratio) : undefined,
-              categoryMonthTotal: categoryAnomaly?.currentMonthTotal,
-              categoryUsual: categoryAnomaly?.avgMonthly,
-              budgetLimit: budgetInput?.limit,
-              budgetSpent: budgetInput?.newTotal,
-              budgetRemaining:
-                budgetInput != null ? budgetInput.limit - budgetInput.newTotal : undefined,
-              signals: alert.signals,
-            });
-            const copy = await composeSpendNotification({
-              summary,
-              apiKey: settings.apiKey,
-              enabled: settings.enabled,
-              t,
-              largeRatio: largeAnomaly?.ratio,
-            });
-            const sent = await notifySpendAlert({ title: copy.title, body: copy.body });
-            if (sent) {
-              await persistExpenseAlertSignals(alert.signals);
-            }
-          }
         } catch (alertError) {
           console.warn("Spend alert failed", alertError);
         }
@@ -308,9 +218,9 @@ function ManageTransaction({ route, navigation }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       // After saving, offer template save for new transactions
-      if (!isEditing && txData.description?.trim()) {
-        setPendingTxForTemplate(txData);
-        setTemplateName(txData.description);
+      if (!isEditing && localTx.description?.trim()) {
+        setPendingTxForTemplate(localTx);
+        setTemplateName(localTx.description);
         setShowTemplateSave(true);
         setIsSubmitting(false);
         return; // Don't navigate yet

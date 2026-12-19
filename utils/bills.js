@@ -16,9 +16,13 @@ function alreadyNotified(lastNotifiedMap, id) {
   return Boolean(lastNotifiedMap[id] || lastNotifiedMap[String(id)]);
 }
 
+export function isBillPaidThisMonth(bill, now = new Date()) {
+  return Boolean(bill && bill.last_paid_month && bill.last_paid_month === currentYearMonth(now));
+}
+
 export function shouldNotifyBill(bill, now = new Date()) {
   if (!isActive(bill)) return false;
-  if (bill.last_paid_month && bill.last_paid_month === currentYearMonth(now)) {
+  if (isBillPaidThisMonth(bill, now)) {
     return false;
   }
 

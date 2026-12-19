@@ -10,7 +10,7 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../store/theme-context";
-import { getFormattedDate } from "../../utils/date";
+import { getFormattedDate, parseLocalDate } from "../../utils/date";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = [
@@ -42,7 +42,7 @@ function DatePickerInput({
 
   const [date, setDate] = useState(() => {
     if (value) {
-      const parsed = new Date(value);
+      const parsed = parseLocalDate(value);
       return isNaN(parsed.getTime()) ? new Date() : parsed;
     }
     return new Date();
@@ -51,7 +51,7 @@ function DatePickerInput({
 
   useEffect(() => {
     if (value) {
-      const parsed = new Date(value);
+      const parsed = parseLocalDate(value);
       if (!isNaN(parsed.getTime())) setDate(parsed);
     }
   }, [value]);

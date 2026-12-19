@@ -166,9 +166,18 @@
   },
   "search": {
     "placeholder": "بحث في المعاملات...",
+    "hasPhotoHint": "نصيحة: اكتب \"has:photo\" للبحث عن المعاملات التي تحتوي على صور",
     "all": "الكل",
     "results": "{{count}} نتيجة",
-    "clearAll": "مسح الكل"
+    "clearAll": "مسح الكل",
+    "dateRange": "نطاق التاريخ",
+    "dateFrom": "من",
+    "dateTo": "إلى",
+    "datePlaceholder": "أي تاريخ",
+    "presetThisMonth": "هذا الشهر",
+    "presetLastMonth": "الشهر الماضي",
+    "preset30d": "آخر 30 يوم",
+    "preset90d": "آخر 90 يوم"
   },
   "list": {
     "today": "اليوم",
@@ -240,6 +249,7 @@
     "freq_daily": "يومياً",
     "freq_weekly": "أسبوعياً",
     "freq_monthly": "شهرياً",
+    "dueDay": "يوم الاستحقاق من الشهر",
     "dueIn": "خلال {{days}} يوم",
     "dueToday": "مستحق اليوم!",
     "loggedAuto": "تم تسجيل {{count}} معاملة تلقائياً"
@@ -342,5 +352,16 @@
     "dailyLimit": "خلصت الـ 30 رسالة بتاعة النهارده. جرّب بكرة.",
     "sendFailed": "مقدرتش أجيب رد. جرّب تاني.",
     "emptyHint": "اسأل عن مصروفات الشهر ده."
+  },
+  "templates": {
+    "saveTitle": "حفظ كقالب",
+    "saveSubtitle": "حفظ هذه المعاملة كقالب لاستخدامها لاحقاً.",
+    "namePlaceholder": "اسم القالب (مثال: قهوة الصباح)",
+    "skip": "تخطي الآن"
+  },
+  "subscriptions": {
+    "badge": "اشتراك",
+    "toggleLabel": "اشتراك / تجديد",
+    "toggleHint": "إظهار هذا البند في شاشة الاشتراكات."
   }
 }

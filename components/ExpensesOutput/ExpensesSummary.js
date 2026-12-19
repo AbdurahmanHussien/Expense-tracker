@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../../store/theme-context";
 import { AppContext } from "../../store/app-context";
-import { convertToEgp } from "../../utils/currency";
+import { amountInEgp, txAmountInEgp } from "../../utils/money";
 
 function ExpensesSummary({ transactions, periodName }) {
   const { theme, isDark } = useTheme();
@@ -18,25 +18,23 @@ function ExpensesSummary({ transactions, periodName }) {
   const totalBalance = accounts.reduce((sum, acc) => {
     const balance = getAccountBalance(acc.id);
     const currency = acc.currency || "EGP";
-    if (currency === "EGP") return sum + balance;
-    if (exchangeRate) return sum + convertToEgp(balance, currency, exchangeRate);
-    return sum;
+    const converted = amountInEgp(balance, currency, exchangeRate);
+    return converted == null ? sum : sum + converted;
   }, 0);
   const balancePositive = totalBalance >= 0;
 
-  const toEgp = (tx) => {
-    const acc = accounts.find((a) => a.id === tx.account_id);
-    const currency = acc?.currency || "EGP";
-    if (currency === "EGP" || !exchangeRate) return tx.amount;
-    return convertToEgp(tx.amount, currency, exchangeRate);
-  };
-
   const income = transactions
     .filter((tx) => tx.type === "income")
-    .reduce((sum, tx) => sum + toEgp(tx), 0);
+    .reduce((sum, tx) => {
+      const egp = txAmountInEgp(tx, accounts, exchangeRate);
+      return egp == null ? sum : sum + egp;
+    }, 0);
   const expenses = transactions
     .filter((tx) => tx.type === "expense")
-    .reduce((sum, tx) => sum + toEgp(tx), 0);
+    .reduce((sum, tx) => {
+      const egp = txAmountInEgp(tx, accounts, exchangeRate);
+      return egp == null ? sum : sum + egp;
+    }, 0);
   const net = income - expenses;
   const netPositive = net >= 0;
 

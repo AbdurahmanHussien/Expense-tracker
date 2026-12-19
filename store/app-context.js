@@ -40,6 +40,11 @@ export const AppContext = createContext({
   addBill: (item) => { },
   updateBillLocal: (id, data) => { },
   deleteBillLocal: (id) => { },
+  templates: [],
+  setTemplates: (items) => { },
+  addTemplate: (item) => { },
+  updateTemplateLocal: (id, data) => { },
+  deleteTemplateLocal: (id) => { },
   refreshExchangeRate: async () => { },
 });
 
@@ -172,6 +177,22 @@ function billsReducer(state, action) {
   }
 }
 
+function templatesReducer(state, action) {
+  switch (action.type) {
+    case "SET": return action.payload;
+    case "ADD": return [action.payload, ...state];
+    case "UPDATE": {
+      const index = state.findIndex((item) => item.id === action.payload.id);
+      if (index === -1) return state;
+      const newState = [...state];
+      newState[index] = { ...newState[index], ...action.payload.data };
+      return newState;
+    }
+    case "DELETE": return state.filter((item) => item.id !== action.payload);
+    default: return state;
+  }
+}
+
 export default function AppContextProvider({ children }) {
   const [transactionsState, txDispatch] = useReducer(transactionsReducer, []);
   const [accountsState, accDispatch] = useReducer(accountsReducer, []);
@@ -180,6 +201,7 @@ export default function AppContextProvider({ children }) {
   const [goalsState, goalsDispatch] = useReducer(goalsReducer, []);
   const [recurringState, recurringDispatch] = useReducer(recurringReducer, []);
   const [billsState, billsDispatch] = useReducer(billsReducer, []);
+  const [templatesState, templatesDispatch] = useReducer(templatesReducer, []);
   const [exchangeRate, setExchangeRate] = useState(null);
   const [exchangeRateLoading, setExchangeRateLoading] = useState(false);
   const [exchangeRateError, setExchangeRateError] = useState(false);
@@ -288,6 +310,11 @@ export default function AppContextProvider({ children }) {
   function updateBillLocal(id, data) { billsDispatch({ type: "UPDATE", payload: { id, data } }); }
   function deleteBillLocal(id) { billsDispatch({ type: "DELETE", payload: id }); }
 
+  function setTemplates(items) { templatesDispatch({ type: "SET", payload: items }); }
+  function addTemplate(item) { templatesDispatch({ type: "ADD", payload: item }); }
+  function updateTemplateLocal(id, data) { templatesDispatch({ type: "UPDATE", payload: { id, data } }); }
+  function deleteTemplateLocal(id) { templatesDispatch({ type: "DELETE", payload: id }); }
+
   // Recomputes only when accounts or transactions change — O(1) lookup for callers
   const accountBalanceMap = useMemo(() => {
     const map = {};
@@ -353,10 +380,15 @@ export default function AppContextProvider({ children }) {
     addBill,
     updateBillLocal,
     deleteBillLocal,
+    templates: templatesState,
+    setTemplates,
+    addTemplate,
+    updateTemplateLocal,
+    deleteTemplateLocal,
     refreshExchangeRate,
   }), [
     transactionsState, accountsState, categoriesState, budgetsState,
-    goalsState, recurringState, billsState,
+    goalsState, recurringState, billsState, templatesState,
     exchangeRate, exchangeRateLoading, exchangeRateError,
     accountBalanceMap,
   ]);

@@ -1,4 +1,4 @@
-const { shouldNotifyBill, billsToNotify } = require("../utils/bills");
+const { shouldNotifyBill, billsToNotify, isBillPaidThisMonth } = require("../utils/bills");
 
 test("due today notifies when unpaid", () => {
   expect(shouldNotifyBill(
@@ -47,6 +47,27 @@ test("a bill paid last month still notifies this month", () => {
     { due_day: 20, is_active: 1, last_paid_month: "2026-11" },
     new Date(2026, 11, 20),
   )).toBe(true);
+});
+
+test("Mark Paid is treated as paid for the current local month", () => {
+  expect(
+    isBillPaidThisMonth(
+      { last_paid_month: "2026-12" },
+      new Date(2026, 11, 20),
+    ),
+  ).toBe(true);
+  expect(
+    isBillPaidThisMonth(
+      { last_paid_month: "2026-11" },
+      new Date(2026, 11, 20),
+    ),
+  ).toBe(false);
+  expect(
+    isBillPaidThisMonth(
+      { last_paid_month: null },
+      new Date(2026, 11, 20),
+    ),
+  ).toBe(false);
 });
 
 test("billsToNotify skips ids already pushed today", () => {

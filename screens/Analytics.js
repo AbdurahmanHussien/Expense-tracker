@@ -13,7 +13,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
 import { getDateMinusDays } from "../utils/date";
-import { convertToEgp } from "../utils/currency";
+import { amountInEgp, txAmountInEgp } from "../utils/money";
 import CategoryChart from "../components/ExpensesOutput/CategoryChart";
 import InsightsCard from "../components/ExpensesOutput/InsightsCard";
 import HealthScoreCard from "../components/ExpensesOutput/HealthScoreCard";
@@ -55,22 +55,24 @@ export default function Analytics() {
           (tx) => tx.date > getDateMinusDays(new Date(), period.days)
         );
 
-  const totalBalance = accounts.reduce(
-    (sum, acc) => sum + convertToEgp(getAccountBalance(acc.id), acc.currency || "EGP", exchangeRate),
-    0
-  );
+  const totalBalance = accounts.reduce((sum, acc) => {
+    const converted = amountInEgp(getAccountBalance(acc.id), acc.currency || "EGP", exchangeRate);
+    return converted == null ? sum : sum + converted;
+  }, 0);
   const balancePositive = totalBalance >= 0;
-
-  // Build a lookup so we can resolve each transaction's account currency
-  const accountCurrencyMap = {};
-  accounts.forEach((acc) => { accountCurrencyMap[acc.id] = acc.currency || "EGP"; });
 
   const income = filtered
     .filter((tx) => tx.type === "income")
-    .reduce((s, tx) => s + convertToEgp(tx.amount, accountCurrencyMap[tx.account_id] || "EGP", exchangeRate), 0);
+    .reduce((s, tx) => {
+      const amt = txAmountInEgp(tx, accounts, exchangeRate);
+      return amt == null ? s : s + amt;
+    }, 0);
   const expenses = filtered
     .filter((tx) => tx.type === "expense")
-    .reduce((s, tx) => s + convertToEgp(tx.amount, accountCurrencyMap[tx.account_id] || "EGP", exchangeRate), 0);
+    .reduce((s, tx) => {
+      const amt = txAmountInEgp(tx, accounts, exchangeRate);
+      return amt == null ? s : s + amt;
+    }, 0);
   const net = income - expenses;
   const netPositive = net >= 0;
 

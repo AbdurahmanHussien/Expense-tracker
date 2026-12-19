@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
-import { convertToEgp } from "../utils/currency";
+import { txAmountInEgp } from "../utils/money";
 import SpendingHeatmap from "../components/ExpensesOutput/SpendingHeatmap";
 
 const MONTHS = [
@@ -32,10 +32,8 @@ function MonthlyReport({ navigation }) {
     const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
 
     const toEgp = (tx) => {
-        const acc = accounts.find((a) => a.id === tx.account_id);
-        const currency = acc?.currency || "EGP";
-        if (currency === "EGP" || !exchangeRate) return tx.amount;
-        return convertToEgp(tx.amount, currency, exchangeRate);
+        const amount = txAmountInEgp(tx, accounts, exchangeRate);
+        return amount == null ? 0 : amount;
     };
 
     const monthlyData = useMemo(() => {
@@ -281,6 +279,8 @@ function MonthlyReport({ navigation }) {
                 transactions={transactions}
                 selectedYear={selectedYear}
                 selectedMonth={selectedMonth}
+                accounts={accounts}
+                exchangeRate={exchangeRate}
             />
 
             <View style={{ height: 40 }} />

@@ -1,4 +1,9 @@
-const { getLocalDateString, parseLocalDate, getFormattedDate } = require("../utils/date");
+const {
+  getLocalDateString,
+  parseLocalDate,
+  getFormattedDate,
+  transactionDayKey,
+} = require("../utils/date");
 
 test("00:30 local stays on the local calendar day", () => {
   const d = new Date(2026, 11, 20, 0, 30, 0);
@@ -15,4 +20,18 @@ test("parseLocalDate keeps the stored day", () => {
   expect(d.getMinutes()).toBe(0);
   expect(d.getSeconds()).toBe(0);
   expect(d.getMilliseconds()).toBe(0);
+});
+
+test("parseLocalDate plus list grouping stays on the local calendar day", () => {
+  const stored = parseLocalDate("2026-12-20");
+  expect(transactionDayKey(stored)).toBe("2026-12-20");
+  expect(getLocalDateString(stored)).toBe("2026-12-20");
+});
+
+test("UTC+2 ISO grouping slips a local-midnight date, local grouping does not", () => {
+  const stored = parseLocalDate("2026-12-20");
+  expect(transactionDayKey(stored)).toBe("2026-12-20");
+  if (stored.getTimezoneOffset() === -120) {
+    expect(stored.toISOString().slice(0, 10)).toBe("2026-12-19");
+  }
 });

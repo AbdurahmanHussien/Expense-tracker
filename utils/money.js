@@ -25,3 +25,10 @@ export function sumTxInEgp(transactions, accounts, rate) {
 
   return { total, skippedUsd };
 }
+
+export function spendTotalsSkippedUsd(transactions, accounts, rate) {
+  const expenses = (transactions || []).filter(
+    (tx) => tx && (tx.type == null || tx.type === "expense"),
+  );
+  return sumTxInEgp(expenses, accounts, rate).skippedUsd;
+}
