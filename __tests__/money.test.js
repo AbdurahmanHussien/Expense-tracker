@@ -1,0 +1,22 @@
+const { amountInEgp, txAmountInEgp, sumTxInEgp } = require("../utils/money");
+
+test("EGP stays EGP", () => {
+  expect(amountInEgp(100, "EGP", null)).toBe(100);
+});
+
+test("USD converts with the rate", () => {
+  expect(amountInEgp(10, "USD", 50)).toBe(500);
+});
+
+test("USD without a rate is skipped, not treated as EGP", () => {
+  expect(amountInEgp(10, "USD", null)).toBeNull();
+});
+
+test("sum skips USD when rate is missing", () => {
+  const accounts = [{ id: 1, currency: "EGP" }, { id: 2, currency: "USD" }];
+  const txs = [
+    { amount: 100, account_id: 1 },
+    { amount: 10, account_id: 2 },
+  ];
+  expect(sumTxInEgp(txs, accounts, null)).toEqual({ total: 100, skippedUsd: true });
+});
