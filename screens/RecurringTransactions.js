@@ -13,7 +13,7 @@ import {
     updateRecurring as updateRecurringDB,
     deleteRecurring as deleteRecurringDB,
 } from "../utils/database";
-import { getLocalDateString } from "../utils/date";
+import { getLocalDateString, parseLocalDate } from "../utils/date";
 
 const FREQUENCIES = ["daily", "weekly", "monthly"];
 const TYPES = ["expense", "income", "transfer"];
@@ -94,7 +94,7 @@ export default function RecurringTransactions({ navigation }) {
         setAmount(item.amount.toString()); setAccountId(item.account_id);
         setToAccountId(item.transfer_to_account_id ?? null);
         setCategoryId(item.category_id ?? null); setFrequency(item.frequency);
-        setDueDay(item.next_due ? new Date(item.next_due).getDate() : new Date().getDate());
+        setDueDay(item.next_due ? parseLocalDate(item.next_due).getDate() : new Date().getDate());
         setIsSubscription(!!item.is_subscription);
         setModalVisible(true);
     }
@@ -105,7 +105,7 @@ export default function RecurringTransactions({ navigation }) {
         try {
             let nextDue;
             if (editingItem) {
-                const oldDay = new Date(editingItem.next_due).getDate();
+                const oldDay = parseLocalDate(editingItem.next_due).getDate();
                 const freqChanged = editingItem.frequency !== frequency;
                 const dayChanged = frequency === "monthly" && oldDay !== dueDay;
                 if (freqChanged || dayChanged) {
@@ -170,7 +170,7 @@ export default function RecurringTransactions({ navigation }) {
     function renderItem({ item }) {
         const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.expense;
         const acc = accounts.find(a => a.id === item.account_id);
-        const daysUntil = Math.ceil((new Date(item.next_due) - new Date()) / 86400000);
+        const daysUntil = Math.ceil((parseLocalDate(item.next_due) - new Date()) / 86400000);
         const dueSoon = daysUntil <= 3;
 
         return (

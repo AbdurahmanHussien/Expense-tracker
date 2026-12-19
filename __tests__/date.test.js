@@ -11,4 +11,8 @@ test("parseLocalDate keeps the stored day", () => {
   expect(d.getFullYear()).toBe(2026);
   expect(d.getMonth()).toBe(11);
   expect(d.getDate()).toBe(20);
+  expect(d.getHours()).toBe(0);
+  expect(d.getMinutes()).toBe(0);
+  expect(d.getSeconds()).toBe(0);
+  expect(d.getMilliseconds()).toBe(0);
 });

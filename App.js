@@ -11,6 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import i18n from "./utils/i18n";
 import { setupReminderNotification } from "./utils/notifications";
+import { getLocalDateString, parseLocalDate } from "./utils/date";
 
 import ManageTransaction from "./screens/ManageTransaction";
 import ManageAccount from "./screens/ManageAccount";
@@ -208,7 +209,7 @@ function Root({ initialLanguage }) {
       appCtx.setBills(bills);
 
       // Auto-log overdue recurring transactions
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateString();
       let autoLogged = 0;
       for (const r of recurring) {
         if (!r.is_active || r.next_due > today) continue;
@@ -222,7 +223,7 @@ function Root({ initialLanguage }) {
             date: today,
           };
           const newId = await insertTransaction(txData);
-          appCtx.addTransaction({ ...txData, id: newId, date: new Date(today) });
+          appCtx.addTransaction({ ...txData, id: newId, date: parseLocalDate(today) });
           const nextDue = advanceDate(today, r.frequency);
           await updateRecurringNextDue(r.id, nextDue);
           appCtx.updateRecurringLocal(r.id, { next_due: nextDue });

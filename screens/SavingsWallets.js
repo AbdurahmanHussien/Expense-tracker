@@ -18,7 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
 import { convertToEgp, CURRENCY_SYMBOLS } from "../utils/currency";
-import { getLocalDateString } from "../utils/date";
+import { getLocalDateString, parseLocalDate } from "../utils/date";
 import {
   calcGoldValueEgp,
   goldGramPriceEgp,
@@ -334,7 +334,7 @@ export default function SavingsWallets({ navigation }) {
         notes: noteText,
       };
       const txId = await insertTransactionDB(txData);
-      addTransaction({ ...txData, id: txId, date: new Date(today) });
+      addTransaction({ ...txData, id: txId, date: parseLocalDate(today) });
 
       const walletData = {
         wallet_id: transferWallet.id,
