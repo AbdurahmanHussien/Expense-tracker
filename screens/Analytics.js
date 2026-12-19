@@ -7,7 +7,8 @@ import {
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
@@ -17,13 +18,24 @@ import { CURRENCY_SYMBOLS } from "../utils/currency";
 import { amountFromEgp, amountInEgp, resolveDisplayCurrency, txAmountInEgp } from "../utils/money";
 import CategoryChart from "../components/ExpensesOutput/CategoryChart";
 import InsightsCard from "../components/ExpensesOutput/InsightsCard";
+import TopThingsCard from "../components/ExpensesOutput/TopThingsCard";
 import HealthScoreCard from "../components/ExpensesOutput/HealthScoreCard";
 import SafeToSpendCard from "../components/ExpensesOutput/SafeToSpendCard";
 import TrendChart from "../components/ExpensesOutput/TrendChart";
 import { computeSafeToSpend } from "../utils/safeToSpend";
+import { getAiCoachSettings } from "../utils/roast";
+import { generateGeminiText } from "../utils/gemini";
+import {
+  rankSpendThings,
+  TOP_THINGS_LIMIT,
+  uniqueDescriptions,
+  identicalThingGroups,
+} from "../utils/spendThings";
+import { resolveThingGroups } from "../utils/spendThingsStore";
 
 export default function Analytics() {
   const [selectedPeriod, setSelectedPeriod] = useState(0);
+  const [topThings, setTopThings] = useState([]);
   const { transactions, accounts, categories, budgets, goals, getAccountBalance, exchangeRate, walletLinkedTxIds } = useContext(AppContext);
   const { theme, isDark } = useTheme();
   const colors = theme.colors;
@@ -64,6 +76,7 @@ export default function Analytics() {
   const displayCurrency = resolveDisplayCurrency(accounts, exchangeRate);
   const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
   const shownBalance = amountFromEgp(totalBalance, displayCurrency, exchangeRate) ?? 0;
+  const shown = (egp) => amountFromEgp(egp, displayCurrency, exchangeRate) ?? 0;
 
   const { income, expenses, net, netPositive } = useMemo(() => {
     let inc = 0, exp = 0;
@@ -100,6 +113,68 @@ export default function Analytics() {
     exchangeRate,
     now: new Date(),
   });
+
+  const periodExpenses = useMemo(
+    () => filtered.filter((tx) => tx.type === "expense"),
+    [filtered]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+
+      const fallbackGroups = identicalThingGroups(
+        uniqueDescriptions(periodExpenses)
+      );
+      setTopThings(
+        rankSpendThings({
+          transactions: periodExpenses,
+          groups: fallbackGroups,
+          accounts,
+          exchangeRate,
+          limit: TOP_THINGS_LIMIT,
+        })
+      );
+
+      async function loadTopThings() {
+        try {
+          const settings = await getAiCoachSettings();
+          const resolved = await resolveThingGroups({
+            transactions: periodExpenses,
+            apiKey: settings.apiKey,
+            generateGeminiText,
+          });
+          if (cancelled) return;
+          setTopThings(
+            rankSpendThings({
+              transactions: periodExpenses,
+              groups: resolved.groups,
+              accounts,
+              exchangeRate,
+              limit: TOP_THINGS_LIMIT,
+            })
+          );
+        } catch {
+          if (!cancelled) {
+            setTopThings(
+              rankSpendThings({
+                transactions: periodExpenses,
+                groups: fallbackGroups,
+                accounts,
+                exchangeRate,
+                limit: TOP_THINGS_LIMIT,
+              })
+            );
+          }
+        }
+      }
+
+      loadTopThings();
+      return () => {
+        cancelled = true;
+      };
+    }, [periodExpenses, accounts, exchangeRate])
+  );
 
   return (
     <ScrollView
@@ -210,6 +285,12 @@ export default function Analytics() {
         budgets={budgets}
         accounts={accounts}
         exchangeRate={exchangeRate}
+      />
+
+      <TopThingsCard
+        items={topThings}
+        currencySymbol={currencySymbol}
+        shownAmount={shown}
       />
 
       {/* ── Category Chart ── */}

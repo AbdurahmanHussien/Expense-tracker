@@ -1,4 +1,4 @@
-const { canSendChat, chatCountKey, CHAT_DAILY_CAP, buildMonthSnapshot } = require("../utils/aiChat");
+const { canSendChat, chatCountKey, CHAT_DAILY_CAP, buildMonthSnapshot, buildChatPrompt } = require("../utils/aiChat");
 
 const t = (key) =>
   ({
@@ -98,4 +98,30 @@ test("counts a 00:30 local expense in this month, not last month", () => {
   });
 
   expect(snapshot.expenses).toBe(25);
+});
+
+test("month snapshot includes top things", () => {
+  const snapshot = buildMonthSnapshot({
+    transactions: [],
+    categories: [],
+    budgets: [],
+    accounts: [],
+    exchangeRate: null,
+    now: new Date(2026, 11, 20),
+    t,
+    topThings: [{ name: "عرفة", amount: 120 }],
+  });
+
+  expect(snapshot.topThings).toEqual([{ name: "عرفة", amount: 120 }]);
+});
+
+test("chat prompt tells the model to use topThings for what money went to", () => {
+  const prompt = buildChatPrompt({
+    language: "en",
+    question: "What did I spend the most on?",
+    snapshot: { topThings: [{ name: "عرفة", amount: 120 }] },
+  });
+
+  expect(prompt).toMatch(/topThings/);
+  expect(prompt).toMatch(/grouped spend things/i);
 });

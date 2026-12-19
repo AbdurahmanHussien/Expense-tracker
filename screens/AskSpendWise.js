@@ -25,9 +25,12 @@ import {
   incrementChatCount,
 } from "../utils/aiChat";
 import { getLocalDateString } from "../utils/date";
+import { rankSpendThings, TOP_THINGS_LIMIT } from "../utils/spendThings";
+import { resolveThingGroups } from "../utils/spendThingsStore";
 
 const SUGGESTED_KEYS = [
   "askSpendWise.promptWhere",
+  "askSpendWise.promptThing",
   "askSpendWise.promptLeft",
   "askSpendWise.promptRoast",
 ];
@@ -37,7 +40,7 @@ function AskSpendWise({ navigation }) {
   const colors = theme.colors;
   const { t, i18n } = useTranslation();
   const styles = getStyles(colors);
-  const { transactions, accounts, categories, budgets, exchangeRate } =
+  const { transactions, accounts, categories, budgets, exchangeRate, walletLinkedTxIds } =
     useContext(AppContext);
 
   const [messages, setMessages] = useState([]);
@@ -104,14 +107,35 @@ function AskSpendWise({ navigation }) {
       setMessages((prev) => [...prev, userMessage]);
       setDraft("");
 
+      const now = new Date();
+      const month = getLocalDateString(now).slice(0, 7);
+      const monthExpenses = (transactions || []).filter((tx) => {
+        if (tx.type !== "expense") return false;
+        if (walletLinkedTxIds?.has?.(tx.id)) return false;
+        const date = tx.date instanceof Date ? tx.date : new Date(tx.date);
+        return getLocalDateString(date).slice(0, 7) === month;
+      });
+      const resolved = await resolveThingGroups({
+        transactions: monthExpenses,
+        apiKey: settings.apiKey,
+        generateGeminiText,
+      });
+      const topThings = rankSpendThings({
+        transactions: monthExpenses,
+        groups: resolved.groups,
+        accounts,
+        exchangeRate,
+        limit: TOP_THINGS_LIMIT,
+      });
       const snapshot = buildMonthSnapshot({
         transactions,
         categories,
         budgets,
         accounts,
         exchangeRate,
-        now: new Date(),
+        now,
         t,
+        topThings,
       });
       const prompt = buildChatPrompt({
         language: i18n.language,

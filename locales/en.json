@@ -532,17 +532,21 @@
     "roastToggleDesc": "Send a roast when spending looks risky",
     "apiKey": "Gemini API key",
     "apiKeyPlaceholder": "Paste your Gemini key",
-    "privacyNote": "A short spending summary is sent to Google. Free-tier content may be used to improve Google products."
+    "privacyNote": "A short spending summary and expense descriptions are sent to Google. Free-tier content may be used to improve Google products."
   },
   "settings": {
     "title": "Settings",
     "appearance": "Appearance",
     "security": "Security"
   },
+  "topThings": {
+    "title": "Top things"
+  },
   "askSpendWise": {
     "title": "Ask SpendWise",
     "placeholder": "Ask about this month...",
     "promptWhere": "Where did my money go?",
+    "promptThing": "What did I spend the most on?",
     "promptLeft": "What's left this month?",
     "promptRoast": "Roast me",
     "noKey": "Add a Gemini key in Settings to chat.",

@@ -36,6 +36,7 @@ export function buildMonthSnapshot({
   exchangeRate = null,
   now = new Date(),
   t = (key) => key,
+  topThings = [],
 } = {}) {
   const month = localMonthKey(now);
   const monthTx = (transactions || []).filter(
@@ -86,6 +87,7 @@ export function buildMonthSnapshot({
     expenses: expenseResult.total,
     skippedUsd: incomeResult.skippedUsd || expenseResult.skippedUsd,
     topCategories,
+    topThings: Array.isArray(topThings) ? topThings : [],
     budgets: budgetRows,
   };
 }
@@ -96,6 +98,7 @@ export function buildChatPrompt({ language, question, snapshot }) {
     "You are SpendWise, a personal finance coach.",
     "Answer the user's question using only the compact month snapshot.",
     "Do not invent transactions that are not in the snapshot.",
+    "topThings are the grouped spend things for this month. Use topThings when the user asks what they spent money on. Use only the amounts in the snapshot.",
     `Write the answer in this language: ${lang}.`,
     lang === "ar"
       ? "Arabic should sound natural, including Egyptian Arabic."

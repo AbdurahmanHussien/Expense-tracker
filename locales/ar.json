@@ -532,17 +532,21 @@
     "roastToggleDesc": "أرسل تعليقاً ساخراً عندما يبدو الإنفاق خطيراً",
     "apiKey": "مفتاح Gemini",
     "apiKeyPlaceholder": "الصق مفتاح Gemini",
-    "privacyNote": "يُرسل ملخص قصير للإنفاق إلى Google. قد تُستخدم محتويات الباقة المجانية لتحسين منتجات Google."
+    "privacyNote": "ملخص قصير للمصروفات وأوصاف المصروفات بيتبعتوا لجوجل. محتوى الباقة المجانية ممكن يتستخدم لتحسين منتجات جوجل."
   },
   "settings": {
     "title": "الإعدادات",
     "appearance": "المظهر",
     "security": "الأمان"
   },
+  "topThings": {
+    "title": "أكتر حاجات صرفت عليها"
+  },
   "askSpendWise": {
     "title": "اسأل SpendWise",
     "placeholder": "اسأل عن هذا الشهر...",
     "promptWhere": "راحت فلوسي فين؟",
+    "promptThing": "صرفت أكتر على إيه؟",
     "promptLeft": "فاضل كام الشهر ده؟",
     "promptRoast": "اتريق عليا",
     "noKey": "ضيف مفتاح Gemini من الإعدادات عشان تقدر تدردش.",
