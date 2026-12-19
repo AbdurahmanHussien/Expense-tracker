@@ -16,8 +16,12 @@ import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } fro
 import {
   evaluateExpenseAlerts,
   persistExpenseAlertSignals,
-  spendAlertFallbackCopy,
 } from "./utils/spendSignals";
+import {
+  buildRoastSummary,
+  composeSpendNotification,
+  getAiCoachSettings,
+} from "./utils/roast";
 import { txAmountInEgp } from "./utils/money";
 import { fetchUsdToEgpRate } from "./utils/currency";
 
@@ -459,13 +463,32 @@ async function alertAutoLoggedExpense({
 
   if (alert?.strongest) {
     const catName = categories.find((c) => c.id === expense.category_id)?.name || "";
-    const sent = await notifySpendAlert(
-      spendAlertFallbackCopy(alert.strongest, i18n.t.bind(i18n), {
-        category: catName,
-        dailyAnomaly,
-        largeAnomaly,
-      })
-    );
+    const settings = await getAiCoachSettings();
+    const amountEgp = txAmountInEgp(expense, accounts, exchangeRate);
+    const summary = buildRoastSummary({
+      language: i18n.language,
+      amountEgp: amountEgp == null ? undefined : amountEgp,
+      category: catName,
+      description: expense.description,
+      todayTotal: dailyAnomaly?.todayTotal,
+      avgDaily: dailyAnomaly?.avgDaily,
+      ratio: dailyAnomaly?.ratio != null ? Number(dailyAnomaly.ratio) : undefined,
+      categoryMonthTotal: categoryAnomaly?.currentMonthTotal,
+      categoryUsual: categoryAnomaly?.avgMonthly,
+      budgetLimit: budgetInput?.limit,
+      budgetSpent: budgetInput?.newTotal,
+      budgetRemaining:
+        budgetInput != null ? budgetInput.limit - budgetInput.newTotal : undefined,
+      signals: alert.signals,
+    });
+    const copy = await composeSpendNotification({
+      summary,
+      apiKey: settings.apiKey,
+      enabled: settings.enabled,
+      t: i18n.t.bind(i18n),
+      largeRatio: largeAnomaly?.ratio,
+    });
+    const sent = await notifySpendAlert({ title: copy.title, body: copy.body });
     if (sent) {
       await persistExpenseAlertSignals(alert.signals);
     }

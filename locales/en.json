@@ -290,5 +290,13 @@
     "stopCategoryBody": "{{category}} is running high this month. Stop spending there.",
     "stopLargeTitle": "Slow down",
     "stopLargeBody": "This expense is {{ratio}}x your usual size. Stop and check it."
+  },
+  "aiCoach": {
+    "title": "AI Coach",
+    "roastToggle": "AI roast notifications",
+    "roastToggleDesc": "Send a roast when spending looks risky",
+    "apiKey": "Gemini API key",
+    "apiKeyPlaceholder": "Paste your Gemini key",
+    "privacyNote": "A short spending summary is sent to Google. Free-tier content may be used to improve Google products."
   }
 }

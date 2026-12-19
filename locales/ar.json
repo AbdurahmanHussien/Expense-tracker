@@ -290,5 +290,13 @@
     "stopCategoryBody": "{{category}} مرتفعة هذا الشهر. توقّف عن الإنفاق هناك.",
     "stopLargeTitle": "تمهّل",
     "stopLargeBody": "هذا المصروف {{ratio}} أضعاف حجمك المعتاد. توقّف وراجعه."
+  },
+  "aiCoach": {
+    "title": "المدرّب الذكي",
+    "roastToggle": "تنبيهات الذكاء الاصطناعي",
+    "roastToggleDesc": "أرسل تعليقاً ساخراً عندما يبدو الإنفاق خطيراً",
+    "apiKey": "مفتاح Gemini",
+    "apiKeyPlaceholder": "الصق مفتاح Gemini",
+    "privacyNote": "يُرسل ملخص قصير للإنفاق إلى Google. قد تُستخدم محتويات الباقة المجانية لتحسين منتجات Google."
   }
 }

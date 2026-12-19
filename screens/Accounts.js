@@ -17,6 +17,7 @@ import { convertToEgp } from "../utils/currency";
 import LanguageSelector from "../components/UI/LanguageSelector";
 import SecurityToggle from "../components/UI/SecurityToggle";
 import DatabaseBackup from "../components/UI/DatabaseBackup";
+import AiCoachSettings from "../components/UI/AiCoachSettings";
 
 function Accounts() {
   const navigation = useNavigation();
@@ -170,6 +171,8 @@ function Accounts() {
               <Text style={styles.sectionTitle}>{t("nav.accounts")}</Text>
               <SecurityToggle />
               <LanguageSelector />
+              <Text style={[styles.sectionTitle, styles.aiCoachTitle]}>{t("aiCoach.title")}</Text>
+              <AiCoachSettings />
             </View>
           }
         />
@@ -183,6 +186,8 @@ function Accounts() {
             <Text style={styles.sectionTitle}>{t("nav.accounts")}</Text>
             <SecurityToggle />
             <LanguageSelector />
+            <Text style={[styles.sectionTitle, styles.aiCoachTitle]}>{t("aiCoach.title")}</Text>
+            <AiCoachSettings />
           </View>
         </View>
       )}
@@ -388,5 +393,8 @@ const getStyles = (colors) =>
       letterSpacing: 0.5,
       marginBottom: 8,
       marginLeft: 4,
+    },
+    aiCoachTitle: {
+      marginTop: 12,
     },
   });

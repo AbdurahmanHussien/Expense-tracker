@@ -1,9 +1,35 @@
+jest.mock("@react-native-async-storage/async-storage", () => {
+  const store = {};
+  return {
+    __store: store,
+    getItem: jest.fn(async (key) =>
+      Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null
+    ),
+    setItem: jest.fn(async (key, value) => {
+      store[key] = String(value);
+    }),
+    removeItem: jest.fn(async (key) => {
+      delete store[key];
+    }),
+  };
+});
+
 const {
   buildRoastSummary,
   buildRoastPrompt,
   parseRoastResponse,
   composeSpendNotification,
+  getAiCoachSettings,
+  saveGeminiApiKey,
+  setAiRoastEnabled,
 } = require("../utils/roast");
+const AsyncStorage = require("@react-native-async-storage/async-storage");
+
+beforeEach(() => {
+  for (const key of Object.keys(AsyncStorage.__store)) {
+    delete AsyncStorage.__store[key];
+  }
+});
 
 test("summary omits photos and history", () => {
   const summary = buildRoastSummary({
@@ -286,4 +312,61 @@ test("compose sends the roast prompt and api key to generate", async () => {
   expect(args.prompt).toMatch(/800/);
   expect(args.prompt).toMatch(/Food/);
   expect(args.prompt).toMatch(/en/);
+});
+
+test("disabled AI uses fallback even with a key", async () => {
+  const t = (key) => key;
+  const generate = jest.fn(async () => ({
+    ok: true,
+    text: "{\"title\":\"AI\",\"body\":\"Nope\"}",
+  }));
+  const result = await composeSpendNotification({
+    summary: { language: "en", signals: ["budget_100"] },
+    apiKey: "k",
+    enabled: false,
+    t,
+    generate,
+  });
+  expect(result.source).toBe("fallback");
+  expect(generate).not.toHaveBeenCalled();
+});
+
+test("missing key uses fallback and does not call generate", async () => {
+  const generate = jest.fn(async () => ({
+    ok: true,
+    text: '{"title":"AI","body":"Nope"}',
+  }));
+  const result = await composeSpendNotification({
+    summary: { language: "en", signals: ["budget_100"] },
+    apiKey: "",
+    enabled: true,
+    t: (key) => key,
+    generate,
+  });
+  expect(result.source).toBe("fallback");
+  expect(generate).not.toHaveBeenCalled();
+});
+
+test("no saved key keeps roasting disabled", async () => {
+  await expect(getAiCoachSettings()).resolves.toEqual({
+    apiKey: "",
+    enabled: false,
+  });
+});
+
+test("saving a key defaults roasting on", async () => {
+  await saveGeminiApiKey("test-key");
+  await expect(getAiCoachSettings()).resolves.toEqual({
+    apiKey: "test-key",
+    enabled: true,
+  });
+});
+
+test("roast toggle can turn AI off after a key is saved", async () => {
+  await saveGeminiApiKey("test-key");
+  await setAiRoastEnabled(false);
+  await expect(getAiCoachSettings()).resolves.toEqual({
+    apiKey: "test-key",
+    enabled: false,
+  });
 });

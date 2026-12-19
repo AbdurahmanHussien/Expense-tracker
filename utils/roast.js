@@ -1,5 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { generateGeminiText } from "./gemini";
 import { pickStrongestSignal, spendAlertFallbackCopy } from "./spendSignals";
+
+export const GEMINI_API_KEY_STORAGE = "spendwise.geminiApiKey";
+export const AI_ROAST_ENABLED_STORAGE = "spendwise.aiRoastEnabled";
 
 const SUMMARY_FIELDS = [
   "language",
@@ -102,9 +106,56 @@ export function parseRoastResponse(text) {
   }
 }
 
+function hasApiKey(apiKey) {
+  return typeof apiKey === "string" && apiKey.trim() !== "";
+}
+
+export async function getAiCoachSettings() {
+  try {
+    const storedKey = await AsyncStorage.getItem(GEMINI_API_KEY_STORAGE);
+    const apiKey = hasApiKey(storedKey) ? storedKey.trim() : "";
+    if (!apiKey) {
+      return { apiKey: "", enabled: false };
+    }
+
+    const storedEnabled = await AsyncStorage.getItem(AI_ROAST_ENABLED_STORAGE);
+    const enabled = storedEnabled == null ? true : storedEnabled === "true";
+    return { apiKey, enabled };
+  } catch {
+    return { apiKey: "", enabled: false };
+  }
+}
+
+export async function saveGeminiApiKey(apiKey) {
+  const trimmed = typeof apiKey === "string" ? apiKey.trim() : "";
+  if (!trimmed) {
+    await AsyncStorage.removeItem(GEMINI_API_KEY_STORAGE);
+    await AsyncStorage.setItem(AI_ROAST_ENABLED_STORAGE, "false");
+    return;
+  }
+
+  const previousKey = await AsyncStorage.getItem(GEMINI_API_KEY_STORAGE);
+  await AsyncStorage.setItem(GEMINI_API_KEY_STORAGE, trimmed);
+
+  const storedEnabled = await AsyncStorage.getItem(AI_ROAST_ENABLED_STORAGE);
+  if (!hasApiKey(previousKey) || storedEnabled == null) {
+    await AsyncStorage.setItem(AI_ROAST_ENABLED_STORAGE, "true");
+  }
+}
+
+export async function setAiRoastEnabled(enabled) {
+  const settings = await getAiCoachSettings();
+  if (!settings.apiKey) {
+    await AsyncStorage.setItem(AI_ROAST_ENABLED_STORAGE, "false");
+    return;
+  }
+  await AsyncStorage.setItem(AI_ROAST_ENABLED_STORAGE, enabled ? "true" : "false");
+}
+
 export async function composeSpendNotification({
   summary,
   apiKey,
+  enabled = true,
   t,
   generate = generateGeminiText,
   largeRatio,
@@ -113,6 +164,10 @@ export async function composeSpendNotification({
     ...fallbackCopy(summary, t, largeRatio),
     source: "fallback",
   });
+
+  if (enabled === false || !hasApiKey(apiKey)) {
+    return fallback();
+  }
 
   try {
     const prompt = buildRoastPrompt(summary || {});

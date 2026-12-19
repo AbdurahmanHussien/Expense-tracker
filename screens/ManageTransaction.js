@@ -27,7 +27,8 @@ import {
 } from "../utils/database";
 import { notifySpendAlert } from "../utils/notifications";
 import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
-import { evaluateExpenseAlerts, persistExpenseAlertSignals, spendAlertFallbackCopy } from "../utils/spendSignals";
+import { evaluateExpenseAlerts, persistExpenseAlertSignals } from "../utils/spendSignals";
+import { buildRoastSummary, composeSpendNotification, getAiCoachSettings } from "../utils/roast";
 import { getLocalDateString } from "../utils/date";
 import { txAmountInEgp } from "../utils/money";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
@@ -39,7 +40,7 @@ function ManageTransaction({ route, navigation }) {
   const [keyboardSpace, setKeyboardSpace] = useState(0);
   const { theme, isDark } = useTheme();
   const colors = theme.colors;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Template save modal
   const [showTemplateSave, setShowTemplateSave] = useState(false);
@@ -267,13 +268,32 @@ function ManageTransaction({ route, navigation }) {
 
           if (alert?.strongest) {
             const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
-            const sent = await notifySpendAlert(
-              spendAlertFallbackCopy(alert.strongest, t, {
-                category: catName,
-                dailyAnomaly,
-                largeAnomaly,
-              })
-            );
+            const settings = await getAiCoachSettings();
+            const amountEgp = txAmountInEgp(savedExpense, appCtx.accounts, appCtx.exchangeRate);
+            const summary = buildRoastSummary({
+              language: i18n.language,
+              amountEgp: amountEgp == null ? undefined : amountEgp,
+              category: catName,
+              description: savedExpense.description,
+              todayTotal: dailyAnomaly?.todayTotal,
+              avgDaily: dailyAnomaly?.avgDaily,
+              ratio: dailyAnomaly?.ratio != null ? Number(dailyAnomaly.ratio) : undefined,
+              categoryMonthTotal: categoryAnomaly?.currentMonthTotal,
+              categoryUsual: categoryAnomaly?.avgMonthly,
+              budgetLimit: budgetInput?.limit,
+              budgetSpent: budgetInput?.newTotal,
+              budgetRemaining:
+                budgetInput != null ? budgetInput.limit - budgetInput.newTotal : undefined,
+              signals: alert.signals,
+            });
+            const copy = await composeSpendNotification({
+              summary,
+              apiKey: settings.apiKey,
+              enabled: settings.enabled,
+              t,
+              largeRatio: largeAnomaly?.ratio,
+            });
+            const sent = await notifySpendAlert({ title: copy.title, body: copy.body });
             if (sent) {
               await persistExpenseAlertSignals(alert.signals);
             }
