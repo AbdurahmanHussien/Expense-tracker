@@ -46,6 +46,7 @@ function AskSpendWise({ navigation }) {
   const [atLimit, setAtLimit] = useState(false);
   const [errorText, setErrorText] = useState("");
   const listRef = useRef(null);
+  const sendingRef = useRef(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t("askSpendWise.title") });
@@ -73,32 +74,33 @@ function AskSpendWise({ navigation }) {
 
   async function sendQuestion(rawText) {
     const question = String(rawText || "").trim();
-    if (!question || sending) return;
+    if (!question || sendingRef.current) return;
 
+    sendingRef.current = true;
+    setSending(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setErrorText("");
 
-    const settings = await getAiCoachSettings();
-    if (!settings.apiKey) {
-      setHasKey(false);
-      openSettings();
-      return;
-    }
-    setHasKey(true);
-
-    const today = getLocalDateString();
-    const count = await getChatCount(today);
-    if (!canSendChat(count)) {
-      setAtLimit(true);
-      return;
-    }
-
-    const userMessage = { id: `u-${Date.now()}`, role: "user", text: question };
-    setMessages((prev) => [...prev, userMessage]);
-    setDraft("");
-    setSending(true);
-
     try {
+      const settings = await getAiCoachSettings();
+      if (!settings.apiKey) {
+        setHasKey(false);
+        openSettings();
+        return;
+      }
+      setHasKey(true);
+
+      const today = getLocalDateString();
+      const count = await getChatCount(today);
+      if (!canSendChat(count)) {
+        setAtLimit(true);
+        return;
+      }
+
+      const userMessage = { id: `u-${Date.now()}`, role: "user", text: question };
+      setMessages((prev) => [...prev, userMessage]);
+      setDraft("");
+
       const snapshot = buildMonthSnapshot({
         transactions,
         categories,
@@ -136,6 +138,7 @@ function AskSpendWise({ navigation }) {
     } catch {
       setErrorText(t("askSpendWise.sendFailed"));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
