@@ -10,8 +10,11 @@ import { I18nManager } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import i18n from "./utils/i18n";
-import { setupReminderNotification } from "./utils/notifications";
+import { setupReminderNotification, notifySpendAlert } from "./utils/notifications";
 import { getLocalDateString, parseLocalDate } from "./utils/date";
+import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "./utils/anomalyDetection";
+import { evaluateExpenseAlerts } from "./utils/spendSignals";
+import { txAmountInEgp } from "./utils/money";
 
 import ManageTransaction from "./screens/ManageTransaction";
 import ManageAccount from "./screens/ManageAccount";
@@ -24,8 +27,17 @@ import MonthlyReport from "./screens/MonthlyReport";
 import SavingsGoals from "./screens/SavingsGoals";
 import RecurringTransactions, { advanceDate } from "./screens/RecurringTransactions";
 import BillReminders from "./screens/BillReminders";
+import DebtTracker from "./screens/DebtTracker";
+import Subscriptions from "./screens/Subscriptions";
+import NetWorthHistory from "./screens/NetWorthHistory";
+import SavingsWallets from "./screens/SavingsWallets";
+import TopExpenses from "./screens/TopExpenses";
+import SplitBills from "./screens/SplitBills";
+import BudgetDashboard from "./screens/BudgetDashboard";
+import AccountDetail from "./screens/AccountDetail";
 
 import IconButton from "./components/UI/IconButton";
+import AndroidWidgetSync from "./components/AndroidWidgetSync";
 import LoadingOverlay from "./components/UI/LoadingOverlay";
 import SecurityWrapper from "./components/UI/SecurityWrapper";
 import AppContextProvider, { AppContext } from "./store/app-context";
@@ -40,6 +52,12 @@ import {
   fetchGoals as fetchGoalsDB,
   fetchRecurring as fetchRecurringDB,
   fetchBills as fetchBillsDB,
+  fetchTags as fetchTagsDB,
+  fetchTemplates as fetchTemplatesDB,
+  fetchDebts as fetchDebtsDB,
+  fetchSavingsWallets as fetchSavingsWalletsDB,
+  fetchWalletTransfers as fetchWalletTransfersDB,
+  fetchGoldAssets as fetchGoldAssetsDB,
   insertTransaction,
   updateRecurringNextDue,
   insertAccount,
@@ -166,6 +184,18 @@ function ExpensesOverview() {
           ),
         })}
       />
+      <BottomTab.Screen
+        name="TopExpenses"
+        component={TopExpenses}
+        options={{
+          title: t("topExpenses.tabLabel"),
+          tabBarLabel: t("topExpenses.tabLabel"),
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trophy" color={color} size={size} />
+          ),
+          headerRight: null,
+        }}
+      />
     </BottomTab.Navigator>
   );
 }
@@ -199,6 +229,12 @@ function Root({ initialLanguage }) {
       const goals = await fetchGoalsDB();
       const recurring = await fetchRecurringDB();
       const bills = await fetchBillsDB();
+      const tags = await fetchTagsDB();
+      const templates = await fetchTemplatesDB();
+      const debts = await fetchDebtsDB();
+      const savingsWallets = await fetchSavingsWalletsDB();
+      const walletTransfers = await fetchWalletTransfersDB();
+      const goldAssets = await fetchGoldAssetsDB();
 
       appCtx.setAccounts(accounts);
       appCtx.setCategories(categories);
@@ -207,10 +243,17 @@ function Root({ initialLanguage }) {
       appCtx.setGoals(goals);
       appCtx.setRecurring(recurring);
       appCtx.setBills(bills);
+      appCtx.setTags(tags);
+      appCtx.setTemplates(templates);
+      appCtx.setDebts(debts);
+      appCtx.setSavingsWallets(savingsWallets);
+      appCtx.setWalletTransfers(walletTransfers);
+      appCtx.setGoldAssets(goldAssets);
 
       // Auto-log overdue recurring transactions
       const today = getLocalDateString();
       let autoLogged = 0;
+      let knownTransactions = transactions.slice();
       for (const r of recurring) {
         if (!r.is_active || r.next_due > today) continue;
         try {
@@ -220,14 +263,33 @@ function Root({ initialLanguage }) {
             transfer_to_account_id: r.transfer_to_account_id || null,
             category_id: r.category_id || null,
             received_amount: null,
+            notes: null,
             date: today,
           };
           const newId = await insertTransaction(txData);
-          appCtx.addTransaction({ ...txData, id: newId, date: parseLocalDate(today) });
+          const savedTx = { ...txData, id: newId, date: parseLocalDate(today) };
+          appCtx.addTransaction(savedTx);
           const nextDue = advanceDate(today, r.frequency);
           await updateRecurringNextDue(r.id, nextDue);
           appCtx.updateRecurringLocal(r.id, { next_due: nextDue });
           autoLogged++;
+
+          if (r.type === "expense") {
+            try {
+              await alertAutoLoggedExpense({
+                expense: savedTx,
+                transactions: knownTransactions,
+                accounts,
+                categories,
+                budgets,
+                exchangeRate: appCtx.exchangeRate,
+              });
+            } catch (alertError) {
+              console.warn("Spend alert failed", alertError);
+            }
+          }
+
+          knownTransactions = [savedTx, ...knownTransactions];
         } catch (e) { console.warn("Recurring log failed", e); }
       }
 
@@ -236,6 +298,11 @@ function Root({ initialLanguage }) {
       );
       if (hasMultiCurrency) {
         appCtx.refreshExchangeRate();
+      }
+
+      // Fetch gold price in EGP if there are gold assets
+      if (goldAssets.length > 0) {
+        appCtx.refreshGoldPrice();
       }
 
       setIsLoading(false);
@@ -254,6 +321,7 @@ function Root({ initialLanguage }) {
   return (
     <LanguageProvider initialLanguage={initialLanguage}>
       <SecurityWrapper>
+        <AndroidWidgetSync />
         <NavigationContainer>
           <Stack.Navigator
             screenOptions={{
@@ -340,11 +408,184 @@ function Root({ initialLanguage }) {
                 gestureDirection: "vertical",
               }}
             />
+            <Stack.Screen
+              name="DebtTracker"
+              component={DebtTracker}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="Subscriptions"
+              component={Subscriptions}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="NetWorthHistory"
+              component={NetWorthHistory}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="SavingsWallets"
+              component={SavingsWallets}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="AccountDetail"
+              component={AccountDetail}
+              options={{
+                ...TransitionPresets.SlideFromRightIOS,
+                gestureEnabled: true,
+              }}
+            />
+            <Stack.Screen
+              name="BudgetDashboard"
+              component={BudgetDashboard}
+              options={{
+                ...TransitionPresets.SlideFromRightIOS,
+                gestureEnabled: true,
+              }}
+            />
+            <Stack.Screen
+              name="SplitBills"
+              component={SplitBills}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
           </Stack.Navigator>
         </NavigationContainer>
       </SecurityWrapper>
     </LanguageProvider>
   );
+}
+
+function spendAlertFallbackCopy(strongest, { category, dailyAnomaly, largeAnomaly }) {
+  const id = strongest?.id;
+  if (id === "daily_2x" || id === "daily_3x") {
+    return {
+      title: i18n.t("anomaly.stopDailyTitle"),
+      body: i18n.t("anomaly.stopDailyBody", { ratio: dailyAnomaly?.ratio }),
+    };
+  }
+  if (id === "budget_80" || id === "budget_100") {
+    return {
+      title: i18n.t("anomaly.stopBudgetTitle"),
+      body: i18n.t("anomaly.stopBudgetBody", { category }),
+    };
+  }
+  if (id === "category_high") {
+    return {
+      title: i18n.t("anomaly.stopCategoryTitle"),
+      body: i18n.t("anomaly.stopCategoryBody", { category }),
+    };
+  }
+  return {
+    title: i18n.t("anomaly.stopLargeTitle"),
+    body: i18n.t("anomaly.stopLargeBody", { ratio: largeAnomaly?.ratio }),
+  };
+}
+
+async function alertAutoLoggedExpense({
+  expense,
+  transactions,
+  accounts,
+  categories,
+  budgets,
+  exchangeRate,
+}) {
+  let budgetInput = null;
+  if (expense.category_id) {
+    const budget = budgets.find((b) => b.category_id === expense.category_id);
+    if (budget && budget.monthly_limit > 0) {
+      const currentMonth = expense.date.getMonth();
+      const currentYear = expense.date.getFullYear();
+      let previousTotal = 0;
+      transactions.forEach((tx) => {
+        if (tx.type === "expense" && tx.category_id === expense.category_id) {
+          const d = new Date(tx.date);
+          if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+            const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+            if (amountEgp == null) return;
+            previousTotal += amountEgp;
+          }
+        }
+      });
+      const newAmountEgp = txAmountInEgp(expense, accounts, exchangeRate);
+      budgetInput = {
+        previousTotal,
+        newTotal: previousTotal + (newAmountEgp == null ? 0 : newAmountEgp),
+        limit: budget.monthly_limit,
+        categoryId: expense.category_id,
+      };
+    }
+  }
+
+  const dailyAnomaly = detectDailyAnomaly(
+    transactions,
+    expense,
+    accounts,
+    exchangeRate
+  );
+
+  let categoryAnomaly = null;
+  if (expense.category_id) {
+    const newAmountEgp = txAmountInEgp(expense, accounts, exchangeRate);
+    if (newAmountEgp != null) {
+      categoryAnomaly = detectCategoryAnomaly(
+        transactions,
+        expense.category_id,
+        newAmountEgp,
+        accounts,
+        exchangeRate
+      );
+    }
+  }
+
+  const largeAnomaly = detectLargeTransaction(
+    transactions,
+    expense,
+    accounts,
+    exchangeRate
+  );
+
+  const alert = await evaluateExpenseAlerts({
+    budget: budgetInput,
+    dailyAnomaly,
+    categoryAnomaly,
+    largeAnomaly,
+    categoryId: expense.category_id,
+    accounts,
+    exchangeRate,
+    expense,
+  });
+
+  if (alert?.strongest) {
+    const catName = categories.find((c) => c.id === expense.category_id)?.name || "";
+    await notifySpendAlert(
+      spendAlertFallbackCopy(alert.strongest, {
+        category: catName,
+        dailyAnomaly,
+        largeAnomaly,
+      })
+    );
+  }
 }
 
 function ThemedStatusBar() {

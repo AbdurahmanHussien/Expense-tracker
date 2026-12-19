@@ -15,9 +15,21 @@ const {
   collectSpendSignals,
   filterNewOrEscalated,
   pickStrongestSignal,
+  evaluateExpenseAlerts,
 } = require("../utils/spendSignals");
 const { loadAlertState, saveAlertState } = require("../utils/alertState");
 const AsyncStorage = require("@react-native-async-storage/async-storage");
+
+test("no signals means no alert", () => {
+  const signals = collectSpendSignals({
+    budget: { previousTotal: 10, newTotal: 20, limit: 100, categoryId: 1 },
+    dailyAnomaly: null,
+    categoryAnomaly: null,
+    largeAnomaly: null,
+  });
+  expect(signals).toEqual([]);
+  expect(pickStrongestSignal(signals)).toBeNull();
+});
 
 test("budget crossing 100 beats a daily 2x", () => {
   const signals = collectSpendSignals({
@@ -212,5 +224,72 @@ describe("alertState persistence", () => {
   test("loadAlertState treats storage failure as empty state", async () => {
     AsyncStorage.getItem.mockRejectedValueOnce(new Error("storage down"));
     await expect(loadAlertState()).resolves.toEqual({});
+  });
+});
+
+describe("evaluateExpenseAlerts", () => {
+  const now = new Date(2026, 11, 20, 0, 30, 0);
+
+  beforeEach(() => {
+    Object.keys(AsyncStorage.__store).forEach((key) => {
+      delete AsyncStorage.__store[key];
+    });
+    AsyncStorage.getItem.mockClear();
+    AsyncStorage.setItem.mockClear();
+    AsyncStorage.getItem.mockImplementation(async (key) =>
+      Object.prototype.hasOwnProperty.call(AsyncStorage.__store, key)
+        ? AsyncStorage.__store[key]
+        : null
+    );
+  });
+
+  test("returns null when no signals fire", async () => {
+    const result = await evaluateExpenseAlerts({
+      budget: { previousTotal: 10, newTotal: 20, limit: 100, categoryId: 1 },
+      dailyAnomaly: null,
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      categoryId: 1,
+      now,
+    });
+    expect(result).toBeNull();
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  test("saves surviving levels and returns the strongest signal", async () => {
+    const result = await evaluateExpenseAlerts({
+      budget: { previousTotal: 90, newTotal: 120, limit: 100, categoryId: 1 },
+      dailyAnomaly: { ratio: "2.1" },
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      categoryId: 1,
+      now,
+    });
+    expect(result.strongest.id).toBe("budget_100");
+    expect(result.signals.map((s) => s.id).sort()).toEqual(["budget_100", "daily_2x"]);
+    await expect(loadAlertState()).resolves.toEqual({
+      daily: { date: "2026-12-20", level: 2 },
+      budgets: { "2026-12": { 1: 100 } },
+    });
+  });
+
+  test("second expense on a day already at 3x does not alert again", async () => {
+    const first = await evaluateExpenseAlerts({
+      budget: null,
+      dailyAnomaly: { ratio: "3.2" },
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      now,
+    });
+    expect(first.strongest.id).toBe("daily_3x");
+
+    const second = await evaluateExpenseAlerts({
+      budget: null,
+      dailyAnomaly: { ratio: "3.4" },
+      categoryAnomaly: null,
+      largeAnomaly: null,
+      now,
+    });
+    expect(second).toBeNull();
   });
 });

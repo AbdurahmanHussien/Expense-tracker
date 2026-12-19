@@ -25,8 +25,9 @@ import {
   deleteSplitsForTransaction,
   insertTemplate as insertTemplateDB,
 } from "../utils/database";
-import { scheduleBudgetWarningNotification, scheduleAnomalyNotification } from "../utils/notifications";
+import { notifySpendAlert } from "../utils/notifications";
 import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
+import { evaluateExpenseAlerts } from "../utils/spendSignals";
 import { getLocalDateString } from "../utils/date";
 import { txAmountInEgp } from "../utils/money";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
@@ -194,84 +195,53 @@ function ManageTransaction({ route, navigation }) {
         await deleteSplitsForTransaction(newId);
       }
 
-      // Check budget thresholds if it is an expense in categorized transaction
-      if (txData.type === "expense" && txData.category_id) {
-        const budget = appCtx.budgets.find(b => b.category_id === txData.category_id);
-        if (budget && budget.monthly_limit > 0) {
-          const category = appCtx.categories.find(c => c.id === txData.category_id);
-          const catName = category ? category.name : "Category";
-
-          const limit = budget.monthly_limit;
-          const currentMonth = txData.date.getMonth();
-          const currentYear = txData.date.getFullYear();
-
-          let previousTotal = 0;
-          appCtx.transactions.forEach(tx => {
-            if (tx.type === "expense" && tx.category_id === txData.category_id) {
-              const d = new Date(tx.date);
-              if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-                if (isEditing && tx.id === editedTxId) return;
-                const amountEgp = txAmountInEgp(tx, appCtx.accounts, appCtx.exchangeRate);
-                if (amountEgp == null) return;
-                previousTotal += amountEgp;
+      // One spend alert for new expenses only. Edits do not notify.
+      if (!isEditing && txData.type === "expense") {
+        let budgetInput = null;
+        if (txData.category_id) {
+          const budget = appCtx.budgets.find(b => b.category_id === txData.category_id);
+          if (budget && budget.monthly_limit > 0) {
+            const currentMonth = txData.date.getMonth();
+            const currentYear = txData.date.getFullYear();
+            let previousTotal = 0;
+            appCtx.transactions.forEach(tx => {
+              if (tx.type === "expense" && tx.category_id === txData.category_id) {
+                const d = new Date(tx.date);
+                if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+                  const amountEgp = txAmountInEgp(tx, appCtx.accounts, appCtx.exchangeRate);
+                  if (amountEgp == null) return;
+                  previousTotal += amountEgp;
+                }
               }
-            }
-          });
-
-          const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
-          const newTotal = previousTotal + (newAmountEgp == null ? 0 : newAmountEgp);
-
-          const wasOver80 = previousTotal >= limit * 0.8;
-          const isOver80 = newTotal >= limit * 0.8;
-          const wasOver100 = previousTotal >= limit;
-          const isOver100 = newTotal >= limit;
-
-          if (isOver100 && !wasOver100) {
-            scheduleBudgetWarningNotification(
-              t("notifications.budgetWarning100Title"),
-              t("notifications.budgetWarning100Body", { category: catName, amount: (newTotal - limit).toFixed(0) + " " + t("accounts.currency") })
-            );
-          } else if (isOver80 && !wasOver80 && !isOver100) {
-            scheduleBudgetWarningNotification(
-              t("notifications.budgetWarning80Title"),
-              t("notifications.budgetWarning80Body", { category: catName, percent: ((newTotal / limit) * 100).toFixed(0) })
-            );
+            });
+            const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
+            budgetInput = {
+              previousTotal,
+              newTotal: previousTotal + (newAmountEgp == null ? 0 : newAmountEgp),
+              limit: budget.monthly_limit,
+              categoryId: txData.category_id,
+            };
           }
         }
-      }
 
-      // Smart anomaly detection (only for new expenses)
-      if (!isEditing && txData.type === "expense") {
         const dailyAnomaly = detectDailyAnomaly(
           appCtx.transactions,
           txData,
           appCtx.accounts,
           appCtx.exchangeRate
         );
-        if (dailyAnomaly) {
-          scheduleAnomalyNotification(
-            t("anomaly.dailyTitle"),
-            t("anomaly.dailyBody", { ratio: dailyAnomaly.ratio })
-          );
-        }
 
+        let categoryAnomaly = null;
         if (txData.category_id) {
           const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
           if (newAmountEgp != null) {
-            const catAnomaly = detectCategoryAnomaly(
+            categoryAnomaly = detectCategoryAnomaly(
               appCtx.transactions,
               txData.category_id,
               newAmountEgp,
               appCtx.accounts,
               appCtx.exchangeRate
             );
-            if (catAnomaly) {
-              const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
-              scheduleAnomalyNotification(
-                t("anomaly.categoryTitle"),
-                t("anomaly.categoryBody", { category: catName, pct: catAnomaly.pct })
-              );
-            }
           }
         }
 
@@ -281,11 +251,32 @@ function ManageTransaction({ route, navigation }) {
           appCtx.accounts,
           appCtx.exchangeRate
         );
-        if (largeAnomaly) {
-          scheduleAnomalyNotification(
-            t("anomaly.largeTitle"),
-            t("anomaly.largeBody", { ratio: largeAnomaly.ratio })
-          );
+
+        try {
+          const savedExpense = { ...txData, id: newId };
+          const alert = await evaluateExpenseAlerts({
+            budget: budgetInput,
+            dailyAnomaly,
+            categoryAnomaly,
+            largeAnomaly,
+            categoryId: txData.category_id,
+            accounts: appCtx.accounts,
+            exchangeRate: appCtx.exchangeRate,
+            expense: savedExpense,
+          });
+
+          if (alert?.strongest) {
+            const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
+            await notifySpendAlert(
+              spendAlertFallbackCopy(alert.strongest, t, {
+                category: catName,
+                dailyAnomaly,
+                largeAnomaly,
+              })
+            );
+          }
+        } catch (alertError) {
+          console.warn("Spend alert failed", alertError);
         }
       }
 
@@ -426,6 +417,32 @@ function ManageTransaction({ route, navigation }) {
       </Modal>
     </View>
   );
+}
+
+function spendAlertFallbackCopy(strongest, t, { category, dailyAnomaly, largeAnomaly }) {
+  const id = strongest?.id;
+  if (id === "daily_2x" || id === "daily_3x") {
+    return {
+      title: t("anomaly.stopDailyTitle"),
+      body: t("anomaly.stopDailyBody", { ratio: dailyAnomaly?.ratio }),
+    };
+  }
+  if (id === "budget_80" || id === "budget_100") {
+    return {
+      title: t("anomaly.stopBudgetTitle"),
+      body: t("anomaly.stopBudgetBody", { category }),
+    };
+  }
+  if (id === "category_high") {
+    return {
+      title: t("anomaly.stopCategoryTitle"),
+      body: t("anomaly.stopCategoryBody", { category }),
+    };
+  }
+  return {
+    title: t("anomaly.stopLargeTitle"),
+    body: t("anomaly.stopLargeBody", { ratio: largeAnomaly?.ratio }),
+  };
 }
 
 export default ManageTransaction;

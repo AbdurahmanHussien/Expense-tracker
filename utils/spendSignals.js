@@ -1,3 +1,6 @@
+import { getLocalDateString } from "./date";
+import { loadAlertState, saveAlertState } from "./alertState";
+
 const SIGNAL_RANK = {
   budget_100: 6,
   daily_3x: 5,
@@ -103,4 +106,69 @@ export function filterNewOrEscalated(signals, state, today, month) {
 
     return true;
   });
+}
+
+function cloneAlertState(state) {
+  const source = state && typeof state === "object" && !Array.isArray(state) ? state : {};
+  const next = { ...source };
+
+  if (source.daily && typeof source.daily === "object") {
+    next.daily = { ...source.daily };
+  }
+
+  if (source.budgets && typeof source.budgets === "object") {
+    next.budgets = {};
+    for (const [monthKey, levels] of Object.entries(source.budgets)) {
+      next.budgets[monthKey] = levels && typeof levels === "object" ? { ...levels } : {};
+    }
+  }
+
+  if (source.categories && typeof source.categories === "object") {
+    next.categories = {};
+    for (const [monthKey, flags] of Object.entries(source.categories)) {
+      next.categories[monthKey] = flags && typeof flags === "object" ? { ...flags } : {};
+    }
+  }
+
+  return next;
+}
+
+function rememberFiredSignals(state, signals, today, month) {
+  const next = cloneAlertState(state);
+
+  for (const signal of signals) {
+    if (signal.id === "daily_2x" || signal.id === "daily_3x") {
+      next.daily = { date: today, level: signal.level };
+    } else if (signal.id === "budget_80" || signal.id === "budget_100") {
+      if (!next.budgets) next.budgets = {};
+      if (!next.budgets[month]) next.budgets[month] = {};
+      next.budgets[month][signal.categoryId] = signal.level;
+    } else if (signal.id === "category_high") {
+      if (!next.categories) next.categories = {};
+      if (!next.categories[month]) next.categories[month] = {};
+      next.categories[month][signal.categoryId] = true;
+    }
+  }
+
+  return next;
+}
+
+export async function evaluateExpenseAlerts(args = {}) {
+  const now = args.now instanceof Date ? args.now : new Date();
+  const today = getLocalDateString(now);
+  const month = today.slice(0, 7);
+  const state = await loadAlertState();
+  const collected = collectSpendSignals({
+    budget: args.budget,
+    dailyAnomaly: args.dailyAnomaly,
+    categoryAnomaly: args.categoryAnomaly,
+    largeAnomaly: args.largeAnomaly,
+    categoryId: args.categoryId,
+  });
+  const signals = filterNewOrEscalated(collected, state, today, month);
+
+  if (signals.length === 0) return null;
+
+  await saveAlertState(rememberFiredSignals(state, signals, today, month));
+  return { signals, strongest: pickStrongestSignal(signals) };
 }
