@@ -180,6 +180,7 @@ export default function Analytics() {
         categories={categories}
         budgets={budgets}
         accounts={accounts}
+        exchangeRate={exchangeRate}
       />
 
       {/* ── Category Chart ── */}
