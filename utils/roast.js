@@ -35,11 +35,11 @@ function normalizeSignals(signals) {
     .filter(Boolean);
 }
 
-function fallbackCopy(summary, t) {
+function fallbackCopy(summary, t, largeRatio) {
   const strongest = pickStrongestSignal(normalizeSignals(summary?.signals));
   return spendAlertFallbackCopy(strongest, t, {
     dailyAnomaly: { ratio: summary?.ratio },
-    largeAnomaly: { ratio: summary?.ratio },
+    largeAnomaly: { ratio: largeRatio },
     category: summary?.category,
   });
 }
@@ -87,7 +87,7 @@ export function buildRoastPrompt(summary = {}) {
       ? "Arabic should sound natural, including Egyptian Arabic."
       : "Keep the wording natural for that language.",
     "Summary:",
-    JSON.stringify(summary),
+    JSON.stringify(buildRoastSummary(summary)),
   ].join("\n");
 }
 
@@ -107,9 +107,10 @@ export async function composeSpendNotification({
   apiKey,
   t,
   generate = generateGeminiText,
+  largeRatio,
 } = {}) {
   const fallback = () => ({
-    ...fallbackCopy(summary, t),
+    ...fallbackCopy(summary, t, largeRatio),
     source: "fallback",
   });
 

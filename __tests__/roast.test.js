@@ -220,6 +220,44 @@ test("fallback uses the strongest signal copy", async () => {
   });
 });
 
+test("large transaction fallback uses the large ratio", async () => {
+  const t = (key, extras) => {
+    if (key === "anomaly.stopLargeBody") return `large:${extras.ratio}`;
+    if (key === "anomaly.stopDailyBody") return `daily:${extras.ratio}`;
+    return key;
+  };
+
+  const summary = buildRoastSummary({
+    language: "en",
+    amountEgp: 900,
+    category: "Food",
+    ratio: 3,
+    signals: ["large_transaction", "budget_80"],
+    largeRatio: 8,
+    photos: ["secret.jpg"],
+  });
+
+  expect(summary.ratio).toBe(3);
+  expect(summary.largeRatio).toBeUndefined();
+  expect(summary.photos).toBeUndefined();
+
+  const result = await composeSpendNotification({
+    summary,
+    largeRatio: 8,
+    apiKey: "k",
+    t,
+    generate: async () => ({ ok: false, reason: "quota" }),
+  });
+
+  expect(result).toEqual({
+    title: "anomaly.stopLargeTitle",
+    body: "large:8",
+    source: "fallback",
+  });
+  expect(result.body).not.toBe("large:3");
+  expect(result.body).not.toBe("daily:3");
+});
+
 test("compose sends the roast prompt and api key to generate", async () => {
   const generate = jest.fn(async () => ({
     ok: true,
