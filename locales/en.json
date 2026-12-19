@@ -158,7 +158,11 @@
     "budgetWarning80Title": "Approaching Budget ⚠️",
     "budgetWarning80Body": "You've reached {{percent}}% of your {{category}} budget.",
     "budgetWarning100Title": "Budget Exceeded 🚨",
-    "budgetWarning100Body": "You've exceeded your {{category}} budget by {{amount}}!"
+    "budgetWarning100Body": "You've exceeded your {{category}} budget by {{amount}}!",
+    "billDueTodayTitle": "Bill due today",
+    "billDueTodayBody": "{{name}} is due today.",
+    "billDueTomorrowTitle": "Bill due tomorrow",
+    "billDueTomorrowBody": "{{name}} is due tomorrow."
   },
   "search": {
     "placeholder": "Search transactions...",

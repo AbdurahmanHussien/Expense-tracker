@@ -123,6 +123,10 @@ export async function initDB() {
     `);
   } catch { }
 
+  try {
+    await db.execAsync("ALTER TABLE bill_reminders ADD COLUMN last_paid_month TEXT");
+  } catch { }
+
   // Transaction photos table (receipts)
   try {
     await db.execAsync(`
@@ -526,6 +530,14 @@ export async function updateBill(id, b) {
 
 export async function deleteBill(id) {
   await db.runAsync("DELETE FROM bill_reminders WHERE id=?", id);
+}
+
+export async function markBillPaidMonth(id, yyyyMm) {
+  await db.runAsync(
+    "UPDATE bill_reminders SET last_paid_month=? WHERE id=?",
+    yyyyMm,
+    id
+  );
 }
 
 // ─── Transaction Photos (Receipts) ─────────────────────────────────────────

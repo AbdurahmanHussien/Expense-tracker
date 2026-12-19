@@ -158,7 +158,11 @@
     "budgetWarning80Title": "اقتربت من الميزانية ⚠️",
     "budgetWarning80Body": "لقد وصلت إلى {{percent}}% من ميزانية {{category}}.",
     "budgetWarning100Title": "تجاوزت الميزانية 🚨",
-    "budgetWarning100Body": "لقد تجاوزت ميزانية {{category}} بمقدار {{amount}}!"
+    "budgetWarning100Body": "لقد تجاوزت ميزانية {{category}} بمقدار {{amount}}!",
+    "billDueTodayTitle": "فاتورة مستحقة اليوم",
+    "billDueTodayBody": "{{name}} مستحقة اليوم.",
+    "billDueTomorrowTitle": "فاتورة مستحقة غداً",
+    "billDueTomorrowBody": "{{name}} مستحقة غداً."
   },
   "search": {
     "placeholder": "بحث في المعاملات...",

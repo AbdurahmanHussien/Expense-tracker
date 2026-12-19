@@ -14,6 +14,7 @@ import {
     updateBill as updateBillDB,
     deleteBill as deleteBillDB,
     insertTransaction,
+    markBillPaidMonth,
 } from "../utils/database";
 import { getLocalDateString } from "../utils/date";
 
@@ -134,6 +135,9 @@ export default function BillReminders({ navigation }) {
                         };
                         const id = await insertTransaction(txData);
                         addTransaction({ ...txData, id, date: now });
+                        const paidMonth = getLocalDateString(now).slice(0, 7);
+                        await markBillPaidMonth(bill.id, paidMonth);
+                        updateBillLocal(bill.id, { last_paid_month: paidMonth });
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     } catch (e) {
                         Alert.alert(t("common.error"), t("form.failedSave"));

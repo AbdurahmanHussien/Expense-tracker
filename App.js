@@ -24,6 +24,7 @@ import {
 } from "./utils/roast";
 import { txAmountInEgp } from "./utils/money";
 import { categoryLabel } from "./utils/categoryLabel";
+import { billsToNotify } from "./utils/bills";
 import { fetchUsdToEgpRate } from "./utils/currency";
 
 import ManageTransaction from "./screens/ManageTransaction";
@@ -228,6 +229,12 @@ function Root({ initialLanguage }) {
       appCtx.setRecurring(recurring);
       appCtx.setBills(bills);
 
+      try {
+        await notifyDueBills(bills);
+      } catch (billError) {
+        console.warn("Bill due notification failed", billError);
+      }
+
       const hasMultiCurrency = accounts.some(
         (a) => (a.currency || "EGP") !== "EGP"
       );
@@ -402,6 +409,53 @@ function Root({ initialLanguage }) {
       </SecurityWrapper>
     </LanguageProvider>
   );
+}
+
+async function notifyDueBills(bills) {
+  const now = new Date();
+  const today = getLocalDateString(now);
+  const storageKey = `spendwise.billNotified.${today}`;
+  let notifiedIds = [];
+  try {
+    const raw = await AsyncStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) notifiedIds = parsed;
+  } catch {
+    notifiedIds = [];
+  }
+
+  const lastNotifiedMap = {};
+  notifiedIds.forEach((id) => {
+    lastNotifiedMap[id] = true;
+  });
+
+  const dueBills = billsToNotify(bills, now, lastNotifiedMap);
+  const todayDay = now.getDate();
+  let changed = false;
+
+  for (const bill of dueBills) {
+    const dueToday = Number(bill.due_day) === todayDay;
+    const title = i18n.t(
+      dueToday
+        ? "notifications.billDueTodayTitle"
+        : "notifications.billDueTomorrowTitle"
+    );
+    const body = i18n.t(
+      dueToday
+        ? "notifications.billDueTodayBody"
+        : "notifications.billDueTomorrowBody",
+      { name: bill.name }
+    );
+    const sent = await notifySpendAlert({ title, body });
+    if (sent) {
+      notifiedIds.push(bill.id);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await AsyncStorage.setItem(storageKey, JSON.stringify(notifiedIds));
+  }
 }
 
 async function alertAutoLoggedExpense({
