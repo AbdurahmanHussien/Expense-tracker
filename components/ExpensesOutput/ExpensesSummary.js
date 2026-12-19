@@ -1,46 +1,59 @@
 import { View, Text, StyleSheet } from "react-native";
-import { useContext } from "react";
+import { useContext, useMemo, memo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../../store/theme-context";
 import { AppContext } from "../../store/app-context";
-import { amountInEgp, txAmountInEgp } from "../../utils/money";
+import { CURRENCY_SYMBOLS } from "../../utils/currency";
+import { amountFromEgp, amountInEgp, resolveDisplayCurrency, txAmountInEgp } from "../../utils/money";
 
-function ExpensesSummary({ transactions, periodName }) {
+const ExpensesSummary = memo(function ExpensesSummary({ transactions, periodName }) {
   const { theme, isDark } = useTheme();
   const colors = theme.colors;
-  const styles = getStyles(colors);
+  const styles = useMemo(() => getStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const { accounts, getAccountBalance, exchangeRate } = useContext(AppContext);
 
-  const totalBalance = accounts.reduce((sum, acc) => {
+  const accCurrencyMap = useMemo(() => {
+    const m = {};
+    accounts.forEach((a) => { m[a.id] = a.currency || "EGP"; });
+    return m;
+  }, [accounts]);
+
+  const displayCurrency = resolveDisplayCurrency(accounts, exchangeRate);
+  const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
+
+  const totalBalanceEgp = accounts.reduce((sum, acc) => {
     const balance = getAccountBalance(acc.id);
     const currency = acc.currency || "EGP";
     const converted = amountInEgp(balance, currency, exchangeRate);
     return converted == null ? sum : sum + converted;
   }, 0);
+  const totalBalance = amountFromEgp(totalBalanceEgp, displayCurrency, exchangeRate) ?? 0;
   const balancePositive = totalBalance >= 0;
 
-  const income = transactions
-    .filter((tx) => tx.type === "income")
-    .reduce((sum, tx) => {
+  const { income, expenses } = useMemo(() => {
+    let inc = 0, exp = 0;
+    transactions.forEach((tx) => {
       const egp = txAmountInEgp(tx, accounts, exchangeRate);
-      return egp == null ? sum : sum + egp;
-    }, 0);
-  const expenses = transactions
-    .filter((tx) => tx.type === "expense")
-    .reduce((sum, tx) => {
-      const egp = txAmountInEgp(tx, accounts, exchangeRate);
-      return egp == null ? sum : sum + egp;
-    }, 0);
+      if (egp == null) return;
+      if (tx.type === "income") inc += egp;
+      else if (tx.type === "expense") exp += egp;
+    });
+    return {
+      income: amountFromEgp(inc, displayCurrency, exchangeRate) ?? 0,
+      expenses: amountFromEgp(exp, displayCurrency, exchangeRate) ?? 0,
+    };
+  }, [transactions, accounts, exchangeRate, displayCurrency]);
+
   const net = income - expenses;
   const netPositive = net >= 0;
 
   const gradientColors = isDark
-    ? ["#4338CA", "#6366F1", "#7C3AED"]
-    : ["#4F46E5", "#6366F1", "#8B5CF6"];
+    ? ["#9D174D", "#DB2777", "#F472B6"]
+    : ["#9D174D", "#DB2777", "#EC4899"];
 
   return (
     <LinearGradient
@@ -57,7 +70,7 @@ function ExpensesSummary({ transactions, periodName }) {
       <Text style={styles.balanceLabel}>{t("summary.totalBalance")}</Text>
       <View style={styles.balanceRow}>
         <Text style={styles.balanceAmount}>
-          {totalBalance.toFixed(2)} EGP
+          {totalBalance.toFixed(2)} {currencySymbol}
         </Text>
         <View style={[
           styles.statusPill,
@@ -86,7 +99,7 @@ function ExpensesSummary({ transactions, periodName }) {
             color="rgba(255,255,255,0.8)"
           />
           <Text style={styles.netText}>
-            {Math.abs(net).toFixed(2)} EGP
+            {Math.abs(net).toFixed(2)} {currencySymbol}
           </Text>
         </View>
       </View>
@@ -99,7 +112,7 @@ function ExpensesSummary({ transactions, periodName }) {
           </View>
           <View>
             <Text style={styles.statLabel}>{t("summary.income")}</Text>
-            <Text style={styles.statValue}>+{income.toFixed(2)} EGP</Text>
+            <Text style={styles.statValue}>+{income.toFixed(2)} {currencySymbol}</Text>
           </View>
         </View>
 
@@ -111,15 +124,16 @@ function ExpensesSummary({ transactions, periodName }) {
           </View>
           <View>
             <Text style={styles.statLabel}>{t("summary.expenses")}</Text>
-            <Text style={styles.statValue}>-{expenses.toFixed(2)} EGP</Text>
+            <Text style={styles.statValue}>-{expenses.toFixed(2)} {currencySymbol}</Text>
           </View>
         </View>
       </View>
     </LinearGradient>
   );
-}
+});
 
 export default ExpensesSummary;
+
 
 const getStyles = (colors) =>
   StyleSheet.create({
@@ -128,7 +142,7 @@ const getStyles = (colors) =>
       borderRadius: 24,
       marginBottom: 16,
       elevation: 8,
-      shadowColor: "#4F46E5",
+      shadowColor: "#DB2777",
       shadowRadius: 20,
       shadowOffset: { width: 0, height: 10 },
       shadowOpacity: 0.35,

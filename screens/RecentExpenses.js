@@ -1,8 +1,9 @@
-import { useState, useContext } from "react";
+import { useState, useContext, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import ExpensesOutput from "../components/ExpensesOutput/ExpensesOutput";
+import TemplateStrip from "../components/UI/TemplateStrip";
 import { AppContext } from "../store/app-context";
 import { getDateMinusDays } from "../utils/date";
 import { useTheme } from "../store/theme-context";
@@ -27,7 +28,7 @@ function RecentExpenses() {
     (tx) => tx.date > cutoffDate
   );
 
-  const styles = getStyles(colors);
+  const styles = useMemo(() => getStyles(colors), [colors]);
 
   return (
     <View style={styles.container}>
@@ -57,6 +58,7 @@ function RecentExpenses() {
           );
         })}
       </View>
+      <TemplateStrip />
       <ExpensesOutput
         periodName={t("recent.last", { period: t(`recent.${filter.period}`) })}
         transactions={recentTransactions}

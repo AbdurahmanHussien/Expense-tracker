@@ -17,7 +17,8 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
-import { convertToEgp, CURRENCY_SYMBOLS } from "../utils/currency";
+import { CURRENCY_SYMBOLS } from "../utils/currency";
+import { amountInEgp } from "../utils/money";
 import { getLocalDateString, parseLocalDate } from "../utils/date";
 import {
   calcGoldValueEgp,
@@ -161,7 +162,8 @@ export default function SavingsWallets({ navigation }) {
     savingsWallets.forEach((w) => { map[w.id] = 0; });
     walletTransfers.forEach((wt) => {
       const cur = accountCurrencyMap[wt.account_id] || "EGP";
-      const amtEgp = convertToEgp(wt.amount, cur, exchangeRate);
+      const amtEgp = amountInEgp(wt.amount, cur, exchangeRate);
+      if (amtEgp == null) return;
       if (wt.type === "deposit") {
         map[wt.wallet_id] = (map[wt.wallet_id] ?? 0) + amtEgp;
       } else {
@@ -306,11 +308,15 @@ export default function SavingsWallets({ navigation }) {
     const amt = parseFloat(transferAmount);
     if (!amt || amt <= 0 || !transferAccountId || !transferWallet) return;
 
+    const srcCurrency = accountCurrencyMap[transferAccountId] || "EGP";
+    const amtEgp = amountInEgp(amt, srcCurrency, exchangeRate);
+    if (amtEgp == null) {
+      Alert.alert(t("common.error"), t("accounts.rateUnavailable"));
+      return;
+    }
+
     if (transferType === "withdraw") {
       const walletBal = walletBalances[transferWallet.id] || 0;
-      // Convert entered amount to EGP using source account currency before comparing
-      const srcCurrency = accountCurrencyMap[transferAccountId] || "EGP";
-      const amtEgp = convertToEgp(amt, srcCurrency, exchangeRate);
       if (amtEgp > walletBal) {
         Alert.alert(t("common.error"), t("wallet.insufficientFunds"));
         return;
@@ -778,7 +784,7 @@ export default function SavingsWallets({ navigation }) {
               const activeCur = accountCurrencyMap[transferAccountId] || "EGP";
               const enteredAmt = parseFloat(transferAmount);
               const egpEquiv = activeCur !== "EGP" && enteredAmt > 0 && exchangeRate
-                ? convertToEgp(enteredAmt, activeCur, exchangeRate)
+                ? amountInEgp(enteredAmt, activeCur, exchangeRate)
                 : null;
               return (
                 <>
@@ -862,7 +868,8 @@ export default function SavingsWallets({ navigation }) {
               const isDeposit = transferType === "deposit";
               const color = isDeposit ? colors.incomeColor : colors.expenseColor;
               const walletBal = walletBalances[transferWallet?.id] || 0;
-              const amtEgp = convertToEgp(amt, activeCur, exchangeRate);
+              const amtEgp = amountInEgp(amt, activeCur, exchangeRate);
+              if (amtEgp == null) return null;
               const newBal = isDeposit ? walletBal + amtEgp : walletBal - amtEgp;
               return (
                 <View style={[styles.summaryBar, { borderColor: color + "30", backgroundColor: color + "0D" }]}>
@@ -919,7 +926,8 @@ export default function SavingsWallets({ navigation }) {
               let totalDepositedEgp = 0, totalWithdrawnEgp = 0;
               historyItems.forEach(wt => {
                 const cur = accountCurrencyMap[wt.account_id] || "EGP";
-                const egp = convertToEgp(wt.amount, cur, exchangeRate);
+                const egp = amountInEgp(wt.amount, cur, exchangeRate);
+                if (egp == null) return;
                 if (wt.type === "deposit") totalDepositedEgp += egp;
                 else totalWithdrawnEgp += egp;
               });
@@ -996,7 +1004,8 @@ export default function SavingsWallets({ navigation }) {
                         {(() => {
                           const cur = accountCurrencyMap[item.account_id] || "EGP";
                           if (cur === "EGP" || !exchangeRate) return null;
-                          const egp = convertToEgp(item.amount, cur, exchangeRate);
+                          const egp = amountInEgp(item.amount, cur, exchangeRate);
+                          if (egp == null) return null;
                           return (
                             <Text style={styles.historyEgpEquiv}>
                               ≈ {egp.toFixed(0)} EGP

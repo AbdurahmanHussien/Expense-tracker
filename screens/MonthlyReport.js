@@ -12,7 +12,8 @@ import { useTranslation } from "react-i18next";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
-import { txAmountInEgp } from "../utils/money";
+import { CURRENCY_SYMBOLS } from "../utils/currency";
+import { amountFromEgp, resolveDisplayCurrency, txAmountInEgp } from "../utils/money";
 import SpendingHeatmap from "../components/ExpensesOutput/SpendingHeatmap";
 
 const MONTHS = [
@@ -22,6 +23,7 @@ const MONTHS = [
 
 function MonthlyReport({ navigation }) {
     const { transactions, accounts, exchangeRate } = useContext(AppContext);
+    const { walletLinkedTxIds } = useContext(AppContext);
     const { theme, isDark } = useTheme();
     const colors = theme.colors;
     const { t } = useTranslation();
@@ -30,6 +32,10 @@ function MonthlyReport({ navigation }) {
     const now = new Date();
     const [selectedYear, setSelectedYear] = useState(now.getFullYear());
     const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
+
+    const displayCurrency = resolveDisplayCurrency(accounts, exchangeRate);
+    const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
+    const shown = (egp) => amountFromEgp(egp, displayCurrency, exchangeRate) ?? 0;
 
     const toEgp = (tx) => {
         const amount = txAmountInEgp(tx, accounts, exchangeRate);
@@ -48,6 +54,7 @@ function MonthlyReport({ navigation }) {
             const date = tx.date;
             if (date.getFullYear() !== selectedYear) return;
             if (tx.type === "transfer") return;
+            if (walletLinkedTxIds.has(tx.id)) return; // exclude savings wallet moves
 
             const monthIdx = date.getMonth();
             const amount = toEgp(tx);
@@ -59,7 +66,7 @@ function MonthlyReport({ navigation }) {
         });
 
         return data;
-    }, [transactions, selectedYear, exchangeRate, accounts]);
+    }, [transactions, selectedYear, exchangeRate, accounts, walletLinkedTxIds]);
 
     const maxValue = Math.max(
         ...monthlyData.map((d) => Math.max(d.income, d.expenses)),
@@ -88,8 +95,8 @@ function MonthlyReport({ navigation }) {
             : null;
 
     const gradientColors = isDark
-        ? ["#4338CA", "#6366F1", "#7C3AED"]
-        : ["#4F46E5", "#6366F1", "#8B5CF6"];
+        ? ["#9D174D", "#DB2777", "#F472B6"]
+        : ["#9D174D", "#DB2777", "#EC4899"];
 
     useLayoutEffect(() => {
         navigation.setOptions({
@@ -122,19 +129,19 @@ function MonthlyReport({ navigation }) {
                 <View style={styles.heroDecor2} />
 
                 <Text style={styles.heroLabel}>{t("monthly.yearSummary")}</Text>
-                <Text style={styles.heroAmount}>{totalNet.toFixed(2)} EGP</Text>
+                <Text style={styles.heroAmount}>{shown(totalNet).toFixed(2)} {currencySymbol}</Text>
 
                 <View style={styles.heroRow}>
                     <View style={styles.heroStat}>
                         <Ionicons name="arrow-down-circle" size={16} color="rgba(255,255,255,0.7)" />
                         <Text style={styles.heroStatText}>
-                            +{totalIncome.toFixed(0)} EGP
+                            +{shown(totalIncome).toFixed(0)} {currencySymbol}
                         </Text>
                     </View>
                     <View style={styles.heroStat}>
                         <Ionicons name="arrow-up-circle" size={16} color="rgba(255,255,255,0.7)" />
                         <Text style={styles.heroStatText}>
-                            -{totalExpenses.toFixed(0)} EGP
+                            -{shown(totalExpenses).toFixed(0)} {currencySymbol}
                         </Text>
                     </View>
                 </View>
@@ -251,7 +258,7 @@ function MonthlyReport({ navigation }) {
                                     ]}
                                 >
                                     {net >= 0 ? "+" : ""}
-                                    {net.toFixed(2)} EGP
+                                    {shown(net).toFixed(2)} {currencySymbol}
                                 </Text>
                             </View>
                             <View style={styles.monthStats}>
@@ -281,6 +288,7 @@ function MonthlyReport({ navigation }) {
                 selectedMonth={selectedMonth}
                 accounts={accounts}
                 exchangeRate={exchangeRate}
+                walletLinkedTxIds={walletLinkedTxIds}
             />
 
             <View style={{ height: 40 }} />

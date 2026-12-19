@@ -1,98 +1,95 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Palette: "Indigo Finance" — v2 (comfort-tuned)
+// Palette: "Premium Violet & Gold"
 //
-// Light mode:  Warm off-white background (#FAFAF9 stone-50) instead of cold
-//              blue-tinted slate. Borders are warm gray-200, text is true
-//              neutral gray. Primary stays Indigo for brand recognition but
-//              income/expense colors are warmer and more muted.
+// Light mode:  Crisp off-white background with a hint of violet. Primary is a 
+//              deep luxurious violet. Accent is a warm amber gold.
 //
-// Dark mode:   Slightly warmer deep tones (#151520 / #1E1E2E) to avoid the
-//              "blue screen" fatigue of cold dark themes. Surfaces have a very
-//              subtle warm-violet tint. Text is warm off-white, never pure #FFF.
-//
-// Income = warm teal, Expense = warm rose, Transfer = soft lavender.
+// Dark mode:   Deep slate/indigo surfaces with glowing violet primary.
+//              Gold accents shine against the dark. 
 // ─────────────────────────────────────────────────────────────────────────────
 
 const lightColors = {
-  // Primary — Indigo
-  primary50: "rgba(79,70,229,0.06)",
-  primary100: "rgba(79,70,229,0.10)",
-  primary200: "#4338CA",
-  primary400: "#4F46E5",
-  primary500: "#4F46E5",
-  primary700: "#FAFAF9",   // warm off-white — form section bg
-  primary800: "#FFFFFF",   // header background
+  // Primary — Deep Violet
+  primary50: "rgba(124, 58, 237, 0.07)",
+  primary100: "rgba(124, 58, 237, 0.13)",
+  primary200: "#5B21B6",          // violet-800
+  primary400: "#7C3AED",          // violet-600
+  primary500: "#7C3AED",          // violet-600
+  primary700: "#F5F3FF",          // violet off-white form section bg
+  primary800: "#FFFFFF",          // header background
 
-  // Accent — warm amber
-  accent500: "#F59E0B",
-  accent600: "#D97706",
+  // Accent — Amber Gold
+  accent500: "#D97706",           // amber-600
+  accent600: "#B45309",           // amber-700
 
-  // Semantic — warmer, more muted tones
-  incomeColor: "#0D9488",   // teal-600 — warmer than emerald
-  incomeBg: "rgba(13,148,136,0.08)",
-  expenseColor: "#E11D48",   // rose-600 — warmer than pure red
-  expenseBg: "rgba(225,29,72,0.07)",
+  // Semantic
+  incomeColor: "#059669",         // emerald-600
+  incomeBg: "rgba(5,150,105,0.08)",
+  expenseColor: "#DC2626",        // red-600
+  expenseBg: "rgba(220,38,38,0.07)",
 
-  // Error — rose instead of harsh red
-  error50: "rgba(225,29,72,0.07)",
-  error500: "#E11D48",
+  // Error
+  error50: "rgba(220,38,38,0.07)",
+  error500: "#DC2626",
 
-  // Neutral — warm gray (stone-based, no blue tint)
-  gray50: "#FAFAF9",   // stone-50
-  gray100: "#F5F5F4",   // stone-100 — main background (warm)
-  gray500: "#78716C",   // stone-500 — secondary text
-  gray700: "#57534E",   // stone-600 — body text
-  gray800: "#1C1917",   // stone-900 — primary text
+  // Neutral
+  gray50: "#F5F3FF",              // subtle violet tint
+  gray100: "#FAF5FF",             // main background
+  gray500: "#6B7280",             // muted text
+  gray600: "#4B5563",             // body text
+  gray700: "#374151",             // body text
+  gray800: "#111827",             // primary text
 
   // Functional
-  success500: "#0D9488",   // teal-600
-  transfer500: "#7C3AED",   // violet-600
+  success500: "#059669",
+  transfer500: "#D97706",          // amber gold fits well
 
-  // Surfaces — clean white with warm border
+  // Surfaces
   surface: "#FFFFFF",
   surfaceElevated: "#FFFFFF",
-  border: "#E7E5E4",   // stone-200 — warm border
+  border: "#EDE9FE",              // violet-100
 };
 
 const darkColors = {
-  // Primary — Indigo (slightly warmer for dark)
-  primary50: "rgba(129,140,248,0.08)",
-  primary100: "rgba(129,140,248,0.15)",
-  primary200: "#A5B4FC",
-  primary400: "#818CF8",
-  primary500: "#6366F1",
-  primary700: "#1A1A2E",   // warm deep indigo — form section bg
-  primary800: "#141422",   // deepest bg — header / nav
+  // Primary — Glowing Violet
+  primary50: "rgba(139, 92, 246, 0.08)",
+  primary100: "rgba(139, 92, 246, 0.16)",
+  primary200: "#A78BFA",          // violet-400
+  primary400: "#8B5CF6",          // violet-500
+  primary500: "#7C3AED",          // violet-600
+  primary700: "#1E1B4B",          // deep indigo
+  primary800: "#0F172A",          // slate-900
 
-  // Accent
-  accent500: "#FBBF24",
-  accent600: "#F59E0B",
+  // Accent — Amber Gold
+  accent500: "#F59E0B",           // amber-500
+  accent600: "#D97706",           // amber-600
 
-  // Semantic — soft, warm pastels for dark bg
-  incomeColor: "#2DD4BF",   // teal-400 — warm mint
-  incomeBg: "rgba(45,212,191,0.10)",
-  expenseColor: "#FB7185",   // rose-400 — warm coral
-  expenseBg: "rgba(251,113,133,0.10)",
+  // Semantic
+  incomeColor: "#34D399",         // emerald-400
+  incomeBg: "rgba(52,211,153,0.10)",
+  expenseColor: "#F87171",        // red-400
+  expenseBg: "rgba(248,113,113,0.10)",
 
-  // Error — warm rose
-  error50: "rgba(251,113,133,0.10)",
-  error500: "#FB7185",
+  // Error
+  error50: "rgba(248,113,113,0.10)",
+  error500: "#F87171",
 
-  // Neutral — warm gray for dark (no blue fatigue)
-  gray50: "#D6D3D1",   // stone-300
-  gray100: "#141422",   // main dark background (warm)
-  gray500: "#A8A29E",   // stone-400 — muted text
-  gray700: "#D6D3D1",   // stone-300 — secondary text
-  gray800: "#F5F5F4",   // stone-100 — primary text (warm off-white)
+  // Neutral
+  gray50: "#A78BFA",              // violet-400
+  gray100: "#0F172A",             // main dark background
+  gray500: "#9CA3AF",             // muted text
+  gray600: "#D1D5DB",             
+  gray700: "#E5E7EB",             
+  gray800: "#F3F4F6",             // primary text
 
   // Functional
-  success500: "#2DD4BF",   // teal-400
-  transfer500: "#A78BFA",   // violet-400
+  success500: "#34D399",
+  transfer500: "#F59E0B",          
 
-  // Surfaces — warm deep tones
-  surface: "#1E1E30",   // warm dark card
-  surfaceElevated: "#282842",   // warm elevated (modals)
-  border: "#2E2D45",   // warm subtle border
+  // Surfaces
+  surface: "#1E293B",             // slate-800
+  surfaceElevated: "#334155",     // slate-700
+  border: "#312E81",              // indigo-900
 };
 
 export const themes = {

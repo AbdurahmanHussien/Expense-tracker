@@ -13,8 +13,8 @@ import i18n from "./utils/i18n";
 import { setupReminderNotification, notifySpendAlert } from "./utils/notifications";
 import { getLocalDateString, parseLocalDate } from "./utils/date";
 import { runNewExpenseAlert } from "./utils/expenseAlerts";
-import { billsToNotify } from "./utils/bills";
 import { fetchUsdToEgpRate } from "./utils/currency";
+import { billsToNotify } from "./utils/bills";
 
 import ManageTransaction from "./screens/ManageTransaction";
 import ManageAccount from "./screens/ManageAccount";
@@ -27,10 +27,19 @@ import MonthlyReport from "./screens/MonthlyReport";
 import SavingsGoals from "./screens/SavingsGoals";
 import RecurringTransactions, { advanceDate } from "./screens/RecurringTransactions";
 import BillReminders from "./screens/BillReminders";
+import DebtTracker from "./screens/DebtTracker";
+import Subscriptions from "./screens/Subscriptions";
+import NetWorthHistory from "./screens/NetWorthHistory";
+import SavingsWallets from "./screens/SavingsWallets";
+import TopExpenses from "./screens/TopExpenses";
+import SplitBills from "./screens/SplitBills";
+import BudgetDashboard from "./screens/BudgetDashboard";
+import AccountDetail from "./screens/AccountDetail";
 import Settings from "./screens/Settings";
 import AskSpendWise from "./screens/AskSpendWise";
 
 import IconButton from "./components/UI/IconButton";
+import AndroidWidgetSync from "./components/AndroidWidgetSync";
 import LoadingOverlay from "./components/UI/LoadingOverlay";
 import SecurityWrapper from "./components/UI/SecurityWrapper";
 import AppContextProvider, { AppContext } from "./store/app-context";
@@ -45,7 +54,12 @@ import {
   fetchGoals as fetchGoalsDB,
   fetchRecurring as fetchRecurringDB,
   fetchBills as fetchBillsDB,
+  fetchTags as fetchTagsDB,
   fetchTemplates as fetchTemplatesDB,
+  fetchDebts as fetchDebtsDB,
+  fetchSavingsWallets as fetchSavingsWalletsDB,
+  fetchWalletTransfers as fetchWalletTransfersDB,
+  fetchGoldAssets as fetchGoldAssetsDB,
   insertTransaction,
   updateRecurringNextDue,
   insertAccount,
@@ -178,6 +192,18 @@ function ExpensesOverview() {
           ),
         })}
       />
+      <BottomTab.Screen
+        name="TopExpenses"
+        component={TopExpenses}
+        options={{
+          title: t("topExpenses.tabLabel"),
+          tabBarLabel: t("topExpenses.tabLabel"),
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trophy" color={color} size={size} />
+          ),
+          headerRight: null,
+        }}
+      />
     </BottomTab.Navigator>
   );
 }
@@ -211,7 +237,12 @@ function Root({ initialLanguage }) {
       const goals = await fetchGoalsDB();
       const recurring = await fetchRecurringDB();
       const bills = await fetchBillsDB();
+      const tags = await fetchTagsDB();
       const templates = await fetchTemplatesDB();
+      const debts = await fetchDebtsDB();
+      const savingsWallets = await fetchSavingsWalletsDB();
+      const walletTransfers = await fetchWalletTransfersDB();
+      const goldAssets = await fetchGoldAssetsDB();
 
       appCtx.setAccounts(accounts);
       appCtx.setCategories(categories);
@@ -220,13 +251,19 @@ function Root({ initialLanguage }) {
       appCtx.setGoals(goals);
       appCtx.setRecurring(recurring);
       appCtx.setBills(bills);
-      appCtx.setTemplates(templates);
 
       try {
         await notifyDueBills(bills);
       } catch (billError) {
         console.warn("Bill due notification failed", billError);
       }
+
+      appCtx.setTags(tags);
+      appCtx.setTemplates(templates);
+      appCtx.setDebts(debts);
+      appCtx.setSavingsWallets(savingsWallets);
+      appCtx.setWalletTransfers(walletTransfers);
+      appCtx.setGoldAssets(goldAssets);
 
       const hasMultiCurrency = accounts.some(
         (a) => (a.currency || "EGP") !== "EGP"
@@ -253,6 +290,7 @@ function Root({ initialLanguage }) {
             transfer_to_account_id: r.transfer_to_account_id || null,
             category_id: r.category_id || null,
             received_amount: null,
+            notes: null,
             date: today,
           };
           const newId = await insertTransaction(txData);
@@ -286,6 +324,11 @@ function Root({ initialLanguage }) {
         appCtx.refreshExchangeRate();
       }
 
+      // Fetch gold price in EGP if there are gold assets
+      if (goldAssets.length > 0) {
+        appCtx.refreshGoldPrice();
+      }
+
       setIsLoading(false);
 
       // Schedule 12-hour reminder notification
@@ -302,6 +345,7 @@ function Root({ initialLanguage }) {
   return (
     <LanguageProvider initialLanguage={initialLanguage}>
       <SecurityWrapper>
+        <AndroidWidgetSync />
         <NavigationContainer>
           <Stack.Navigator
             screenOptions={{
@@ -382,6 +426,67 @@ function Root({ initialLanguage }) {
             <Stack.Screen
               name="BillReminders"
               component={BillReminders}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="DebtTracker"
+              component={DebtTracker}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="Subscriptions"
+              component={Subscriptions}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="NetWorthHistory"
+              component={NetWorthHistory}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="SavingsWallets"
+              component={SavingsWallets}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="AccountDetail"
+              component={AccountDetail}
+              options={{
+                ...TransitionPresets.SlideFromRightIOS,
+                gestureEnabled: true,
+              }}
+            />
+            <Stack.Screen
+              name="BudgetDashboard"
+              component={BudgetDashboard}
+              options={{
+                ...TransitionPresets.SlideFromRightIOS,
+                gestureEnabled: true,
+              }}
+            />
+            <Stack.Screen
+              name="SplitBills"
+              component={SplitBills}
               options={{
                 ...TransitionPresets.ModalSlideFromBottomIOS,
                 gestureEnabled: true,

@@ -1,11 +1,15 @@
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Image, ScrollView, TextInput } from "react-native";
 import { useContext, useState, useEffect, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import Input from "./Input";
 import DatePickerInput from "./DatePicker";
 import Picker from "../UI/Picker";
 import Button from "../UI/Button";
+import TagPicker from "../UI/TagPicker";
+import PhotoViewer from "../UI/PhotoViewer";
 import { useTheme } from "../../store/theme-context";
 import { getFormattedDate, parseLocalDate } from "../../utils/date";
 import { AppContext } from "../../store/app-context";
@@ -17,6 +21,9 @@ function TransactionForm({
   onSubmit,
   onCancel,
   defaultValues,
+  initialPhotos,
+  initialTagIds,
+  initialSplits,
 }) {
   const { accounts, categories } = useContext(AppContext);
   const { theme } = useTheme();
@@ -76,7 +83,44 @@ function TransactionForm({
       value: defaultValues?.category_id || null,
       isValid: true,
     },
+    notes: {
+      value: defaultValues?.notes != null ? String(defaultValues.notes) : "",
+      isValid: true,
+    },
   });
+
+  // Tags state
+  const [selectedTagIds, setSelectedTagIds] = useState(initialTagIds || []);
+
+  // Photos state
+  const [photos, setPhotos] = useState(initialPhotos || []);
+  const [photoViewerVisible, setPhotoViewerVisible] = useState(false);
+
+  // Split state
+  const [splitEnabled, setSplitEnabled] = useState((initialSplits || []).length > 0);
+  const [splits, setSplits] = useState(initialSplits || []);
+
+  // Async-loaded props (edit mode): initial state only runs once — sync when DB data arrives
+  useEffect(() => {
+    setSelectedTagIds(initialTagIds ?? []);
+  }, [initialTagIds]);
+
+  useEffect(() => {
+    setPhotos(initialPhotos ?? []);
+  }, [initialPhotos]);
+
+  useEffect(() => {
+    const next = initialSplits ?? [];
+    setSplits(next);
+    setSplitEnabled(next.length > 0);
+  }, [initialSplits]);
+
+  useEffect(() => {
+    setInputs((cur) => ({
+      ...cur,
+      notes: { value: defaultValues?.notes != null ? String(defaultValues.notes) : "", isValid: true },
+    }));
+  }, [defaultValues?.notes]);
 
   // Exchange rate state for cross-currency transfers
   const [exchangeRate, setExchangeRate] = useState(null);
@@ -152,6 +196,7 @@ function TransactionForm({
       received_amount: isCrossCurrency && receivedAmount != null
         ? receivedAmount
         : null,
+      notes: inputs.notes.value.trim() || null,
     };
 
     const amountIsValid = !isNaN(txData.amount) && txData.amount > 0;
@@ -178,7 +223,7 @@ function TransactionForm({
       return;
     }
 
-    onSubmit(txData);
+    onSubmit(txData, { tagIds: selectedTagIds, photos, splits: splitEnabled ? splits : [] });
   }
 
   const accountItems = accounts.map((acc) => ({
@@ -338,6 +383,18 @@ function TransactionForm({
           errorMessage={t("form.errorDescription")}
         />
 
+        <Input
+          label={t("form.notes")}
+          textInputConfig={{
+            multiline: true,
+            scrollEnabled: false,
+            onChangeText: inputChangeHandler.bind(this, "notes"),
+            value: inputs.notes.value,
+            placeholder: t("form.notesPlaceholder"),
+          }}
+          multiline={true}
+        />
+
         <DatePickerInput
           label={t("form.date")}
           value={inputs.date.value}
@@ -411,6 +468,138 @@ function TransactionForm({
             onSelect={(id) => inputChangeHandler("category_id", id)}
             colors={colors}
           />
+        </View>
+      )}
+
+      {/* ── Tags Section ── */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>{t("tags.title")}</Text>
+        <TagPicker
+          selectedTagIds={selectedTagIds}
+          onTagsChange={setSelectedTagIds}
+        />
+      </View>
+
+      {/* ── Receipt Photos Section ── */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>{t("photos.title")}</Text>
+        <View style={styles.photoRow}>
+          {photos.map((photo, idx) => (
+            <Pressable
+              key={photo.photo_uri || idx}
+              onPress={() => setPhotoViewerVisible(true)}
+              style={styles.photoThumb}
+            >
+              <Image source={{ uri: photo.photo_uri }} style={styles.photoImage} />
+              <Pressable
+                style={styles.photoRemove}
+                onPress={() => setPhotos(photos.filter((_, i) => i !== idx))}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle" size={20} color="#FF4444" />
+              </Pressable>
+            </Pressable>
+          ))}
+          {photos.length < 3 && (
+            <Pressable
+              style={styles.photoAdd}
+              onPress={async () => {
+                const result = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ['images'],
+                  quality: 0.7,
+                });
+                if (!result.canceled && result.assets?.[0]) {
+                  const asset = result.assets[0];
+                  // Copy to app storage
+                  const dir = FileSystem.documentDirectory + "receipts/";
+                  const dirInfo = await FileSystem.getInfoAsync(dir);
+                  if (!dirInfo.exists) await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+                  const fileName = `receipt_${Date.now()}.jpg`;
+                  const dest = dir + fileName;
+                  await FileSystem.copyAsync({ from: asset.uri, to: dest });
+                  setPhotos([...photos, { photo_uri: dest }]);
+                }
+              }}
+            >
+              <Ionicons name="camera-outline" size={24} color={colors.primary400} />
+              <Text style={styles.photoAddText}>{t("photos.attach")}</Text>
+            </Pressable>
+          )}
+        </View>
+        <PhotoViewer
+          photos={photos}
+          visible={photoViewerVisible}
+          onClose={() => setPhotoViewerVisible(false)}
+          onDelete={(photo) => setPhotos(photos.filter((p) => p.photo_uri !== photo.photo_uri))}
+        />
+      </View>
+
+      {/* ── Split Section (expenses only) ── */}
+      {inputs.type.value === "expense" && (
+        <View style={styles.sectionCard}>
+          <Pressable style={styles.splitHeader} onPress={() => setSplitEnabled(!splitEnabled)}>
+            <Ionicons name="people" size={18} color={splitEnabled ? colors.primary400 : colors.gray500} />
+            <Text style={[styles.sectionTitle, { flex: 1, marginBottom: 0, marginLeft: 0 }]}>{t("splits.title")}</Text>
+            <View style={[styles.toggleTrack, splitEnabled && styles.toggleActive]}>
+              <View style={[styles.toggleThumb, splitEnabled && styles.toggleThumbActive]} />
+            </View>
+          </Pressable>
+          {splitEnabled && (
+            <View style={styles.splitContent}>
+              {splits.map((split, idx) => (
+                <View key={idx} style={styles.splitRow}>
+                  <TextInput
+                    style={styles.splitName}
+                    value={split.person_name}
+                    onChangeText={(val) => {
+                      const next = [...splits];
+                      next[idx] = { ...next[idx], person_name: val };
+                      setSplits(next);
+                    }}
+                    placeholder={t("splits.personPlaceholder")}
+                    placeholderTextColor={colors.gray500}
+                  />
+                  <TextInput
+                    style={styles.splitAmount}
+                    value={split.amount?.toString() || ""}
+                    onChangeText={(val) => {
+                      const next = [...splits];
+                      next[idx] = { ...next[idx], amount: parseFloat(val) || 0 };
+                      setSplits(next);
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder="0"
+                    placeholderTextColor={colors.gray500}
+                  />
+                  <Pressable onPress={() => setSplits(splits.filter((_, i) => i !== idx))} hitSlop={8}>
+                    <Ionicons name="close-circle" size={20} color={colors.error500} />
+                  </Pressable>
+                </View>
+              ))}
+              <View style={styles.splitActions}>
+                <Pressable
+                  style={styles.splitAddBtn}
+                  onPress={() => setSplits([...splits, { person_name: "", amount: 0, is_settled: false }])}
+                >
+                  <Ionicons name="add" size={16} color={colors.primary400} />
+                  <Text style={styles.splitAddText}>{t("splits.addPerson")}</Text>
+                </Pressable>
+                {splits.length >= 2 && inputs.amount.value && (
+                  <Pressable
+                    style={styles.splitEqualBtn}
+                    onPress={() => {
+                      const total = parseFloat(inputs.amount.value) || 0;
+                      const perPerson = total / splits.length;
+                      setSplits(splits.map((s) => ({ ...s, amount: Math.round(perPerson * 100) / 100 })));
+                    }}
+                  >
+                    <Ionicons name="git-compare" size={14} color={colors.accent500} />
+                    <Text style={[styles.splitAddText, { color: colors.accent500 }]}>{t("splits.equalSplit")}</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          )}
         </View>
       )}
 
@@ -787,5 +976,143 @@ const getStyles = (colors) =>
       color: colors.gray500,
       fontSize: 15,
       fontWeight: "700",
+    },
+
+    /* ── Photos ── */
+    photoRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 10,
+      paddingTop: 6,
+    },
+    photoThumb: {
+      width: 72,
+      height: 72,
+      borderRadius: 14,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    photoImage: {
+      width: "100%",
+      height: "100%",
+    },
+    photoRemove: {
+      position: "absolute",
+      top: -2,
+      right: -2,
+    },
+    photoAdd: {
+      width: 72,
+      height: 72,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: colors.primary400,
+      borderStyle: "dashed",
+      backgroundColor: colors.primary50,
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 2,
+    },
+    photoAddText: {
+      fontSize: 9,
+      fontWeight: "700",
+      color: colors.primary400,
+    },
+
+    /* ── Splits ── */
+    splitHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    splitContent: {
+      marginTop: 12,
+      gap: 8,
+    },
+    splitRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    splitName: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.gray800,
+      backgroundColor: colors.gray100,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    splitAmount: {
+      width: 80,
+      fontSize: 14,
+      color: colors.gray800,
+      backgroundColor: colors.gray100,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      textAlign: "right",
+    },
+    splitActions: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 4,
+    },
+    splitAddBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.primary50,
+      borderWidth: 1,
+      borderColor: colors.primary400,
+      borderStyle: "dashed",
+    },
+    splitEqualBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.accent500 + "12",
+    },
+    splitAddText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primary400,
+    },
+
+    /* ── Toggle ── */
+    toggleTrack: {
+      width: 44,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.gray100,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      paddingHorizontal: 2,
+    },
+    toggleActive: {
+      backgroundColor: colors.primary500,
+      borderColor: colors.primary500,
+    },
+    toggleThumb: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: colors.gray500,
+    },
+    toggleThumbActive: {
+      backgroundColor: "#FFF",
+      alignSelf: "flex-end",
     },
   });

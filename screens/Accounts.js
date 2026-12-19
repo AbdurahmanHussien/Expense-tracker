@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ function Accounts() {
   const navigation = useNavigation();
   const {
     accounts,
+    transactions,
     getAccountBalance,
     exchangeRate,
     exchangeRateLoading,
@@ -30,8 +31,8 @@ function Accounts() {
   const { t } = useTranslation();
 
   const gradientColors = isDark
-    ? ["#4338CA", "#6366F1", "#7C3AED"]
-    : ["#4F46E5", "#6366F1", "#8B5CF6"];
+    ? ["#9D174D", "#DB2777", "#F472B6"]
+    : ["#9D174D", "#DB2777", "#EC4899"];
 
   const hasMultiCurrency = accounts.some(
     (a) => (a.currency || "EGP") !== "EGP",
@@ -42,6 +43,21 @@ function Accounts() {
       refreshExchangeRate();
     }
   }, [hasMultiCurrency, refreshExchangeRate]);
+
+  // Per-account, per-source-currency inflow breakdown from transfers
+  const inflowByCurrency = useMemo(() => {
+    const map = {}; // { [accountId]: { [sourceCurrency]: totalAmount } }
+    transactions.forEach(tx => {
+      if (tx.type === "transfer" && tx.transfer_to_account_id != null) {
+        const destId = tx.transfer_to_account_id;
+        if (!map[destId]) map[destId] = {};
+        const srcAcc = accounts.find(a => a.id === tx.account_id);
+        const srcCurrency = srcAcc?.currency || "EGP";
+        map[destId][srcCurrency] = (map[destId][srcCurrency] || 0) + tx.amount;
+      }
+    });
+    return map;
+  }, [transactions, accounts]);
 
   const totalBalanceEgp = accounts.reduce((sum, acc) => {
     const balance = getAccountBalance(acc.id);
@@ -76,14 +92,22 @@ function Accounts() {
     const isPositive = balance >= 0;
     const isUsd = currency === "USD";
 
+    // Currency-grouped inflows from transfers into this account
+    const inflows = inflowByCurrency[item.id] || {};
+    const inflowEntries = Object.entries(inflows).filter(([, amt]) => amt > 0);
+
     return (
       <Pressable
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
         onPress={() =>
+          navigation.navigate("AccountDetail", { accountId: item.id })
+        }
+        onLongPress={() =>
           navigation.navigate("ManageAccount", { accountId: item.id })
         }
+        delayLongPress={400}
       >
-        <View style={styles.cardLeft}>
+        <View style={[styles.cardLeft, { alignItems: "flex-start" }]}>
           <View
             style={[styles.iconContainer, isUsd && styles.iconContainerUsd]}
           >
@@ -93,7 +117,7 @@ function Accounts() {
               color={isUsd ? colors.error500 : colors.primary400}
             />
           </View>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.accountName}>{item.name}</Text>
             <View style={styles.currencyBadge}>
               <Text
@@ -105,6 +129,19 @@ function Accounts() {
                 {isUsd ? "🇺🇸 USD" : "🇪🇬 EGP"}
               </Text>
             </View>
+            {/* Per-currency inflow breakdown pills */}
+            {inflowEntries.length > 0 && (
+              <View style={styles.inflowRow}>
+                {inflowEntries.map(([cur, amt]) => (
+                  <View key={cur} style={styles.inflowPill}>
+                    <Ionicons name="arrow-down" size={9} color={colors.incomeColor} />
+                    <Text style={styles.inflowText}>
+                      {Number.isInteger(amt) ? amt : amt.toFixed(2)} {cur}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         </View>
         <View style={styles.cardRight}>
@@ -352,6 +389,28 @@ const getStyles = (colors) =>
       color: colors.gray500,
       marginTop: 2,
       fontWeight: "600",
+    },
+    inflowRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 5,
+      marginTop: 6,
+    },
+    inflowPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      backgroundColor: colors.incomeColor + "18",
+      borderRadius: 8,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderWidth: 1,
+      borderColor: colors.incomeColor + "33",
+    },
+    inflowText: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: colors.incomeColor,
     },
     pressed: {
       opacity: 0.7,

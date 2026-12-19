@@ -3,6 +3,8 @@ const {
   txAmountInEgp,
   sumTxInEgp,
   spendTotalsSkippedUsd,
+  resolveDisplayCurrency,
+  amountFromEgp,
 } = require("../utils/money");
 
 test("EGP stays EGP", () => {
@@ -35,4 +37,23 @@ test("spend totals report skipped USD when the rate is missing", () => {
   ];
   expect(spendTotalsSkippedUsd(txs, accounts, null)).toBe(true);
   expect(spendTotalsSkippedUsd(txs, accounts, 50)).toBe(false);
+});
+
+test("single USD accounts display USD only when a rate exists", () => {
+  const accounts = [{ id: 1, currency: "USD" }];
+  expect(resolveDisplayCurrency(accounts, 50)).toBe("USD");
+  expect(resolveDisplayCurrency(accounts, null)).toBe("EGP");
+});
+
+test("mixed or EGP accounts display EGP", () => {
+  expect(resolveDisplayCurrency([{ currency: "EGP" }], 50)).toBe("EGP");
+  expect(
+    resolveDisplayCurrency([{ currency: "EGP" }, { currency: "USD" }], 50)
+  ).toBe("EGP");
+});
+
+test("EGP totals convert back to USD for display", () => {
+  expect(amountFromEgp(500, "USD", 50)).toBe(10);
+  expect(amountFromEgp(500, "EGP", 50)).toBe(500);
+  expect(amountFromEgp(500, "USD", null)).toBeNull();
 });

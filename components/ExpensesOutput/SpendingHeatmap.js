@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, memo } from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
-import { txAmountInEgp } from "../../utils/money";
+import { CURRENCY_SYMBOLS } from "../../utils/currency";
+import { amountFromEgp, resolveDisplayCurrency, txAmountInEgp } from "../../utils/money";
 
 const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -11,18 +12,38 @@ const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 function getIntensityColor(amount, max, colors) {
     if (amount === 0) return colors.primary50 || "#EEF2FF";
     const ratio = amount / max;
-    if (ratio < 0.25) return "#A7F3D0"; // green
-    if (ratio < 0.55) return "#FCD34D"; // amber
-    if (ratio < 0.8) return "#FB923C";  // orange
-    return "#EF4444";                   // red
+    if (ratio < 0.25) return "#A7F3D0";
+    if (ratio < 0.55) return "#FCD34D";
+    if (ratio < 0.8) return "#FB923C";
+    return "#EF4444";
 }
 
-export default function SpendingHeatmap({ transactions, selectedYear, selectedMonth, accounts = [], exchangeRate }) {
+const SpendingHeatmap = memo(function SpendingHeatmap({ transactions, selectedYear, selectedMonth, accounts = [], exchangeRate, walletLinkedTxIds }) {
     const { theme } = useTheme();
     const colors = theme.colors;
     const { t } = useTranslation();
-    const styles = getStyles(colors);
+    const styles = useMemo(() => getStyles(colors), [colors]);
     const [selectedDay, setSelectedDay] = useState(null);
+
+    // Build account currency lookup
+    const accountCurrencyMap = useMemo(() => {
+        const m = {};
+        accounts.forEach(acc => { m[acc.id] = acc.currency || "EGP"; });
+        return m;
+    }, [accounts]);
+
+    const displayCurrency = useMemo(
+        () => resolveDisplayCurrency(accounts, exchangeRate),
+        [accounts, exchangeRate]
+    );
+
+    const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
+
+    const toDisplay = (tx) => {
+        const inEgp = txAmountInEgp(tx, accounts, exchangeRate);
+        if (inEgp == null) return null;
+        return amountFromEgp(inEgp, displayCurrency, exchangeRate);
+    };
 
     // Build daily spend map for the selected month
     const { dayMap, maxDay, firstDow, daysInMonth } = useMemo(() => {
@@ -32,17 +53,18 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
 
         transactions.forEach(tx => {
             if (tx.type !== "expense") return;
+            if (walletLinkedTxIds && walletLinkedTxIds.has(tx.id)) return;
             const d = tx.date;
             if (d.getFullYear() !== selectedYear || d.getMonth() !== selectedMonth) return;
             const day = d.getDate();
-            const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
-            if (amountEgp == null) return;
-            map[day] = (map[day] || 0) + amountEgp;
+            const displayed = toDisplay(tx);
+            if (displayed == null) return;
+            map[day] = (map[day] || 0) + displayed;
         });
 
         const maxDay = Math.max(1, ...Object.values(map));
         return { dayMap: map, maxDay, firstDow, daysInMonth: daysInM };
-    }, [transactions, selectedYear, selectedMonth, accounts, exchangeRate]);
+    }, [transactions, selectedYear, selectedMonth, accountCurrencyMap, exchangeRate, displayCurrency]);
 
     // Build grid cells (blanks + days)
     const cells = [];
@@ -54,6 +76,7 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
         ? transactions.filter(tx => {
             const td = tx.date;
             return tx.type === "expense" &&
+                !(walletLinkedTxIds && walletLinkedTxIds.has(tx.id)) &&
                 td.getFullYear() === selectedYear &&
                 td.getMonth() === selectedMonth &&
                 td.getDate() === selectedDay;
@@ -119,18 +142,18 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
                     {selectedDay && (
                         <View style={styles.dayDetail}>
                             <Text style={styles.dayDetailTitle}>
-                                {MONTHS_SHORT[selectedMonth]} {selectedDay} — {(dayMap[selectedDay] || 0).toFixed(0)} EGP
+                                {MONTHS_SHORT[selectedMonth]} {selectedDay} — {(dayMap[selectedDay] || 0).toFixed(0)} {currencySymbol}
                             </Text>
                             {selectedDayTxs.length === 0 ? (
                                 <Text style={styles.dayDetailEmpty}>{t("heatmap.noExpenses")}</Text>
                             ) : (
-                                selectedDayTxs.slice(0, 5).map((tx, i) => {
-                                    const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
-                                    if (amountEgp == null) return null;
+                                selectedDayTxs.map((tx, i) => {
+                                    const displayed = toDisplay(tx);
+                                    if (displayed == null) return null;
                                     return (
                                     <View key={i} style={styles.dayDetailRow}>
                                         <Text style={styles.dayDetailDesc} numberOfLines={1}>{tx.description}</Text>
-                                        <Text style={styles.dayDetailAmount}>{amountEgp.toFixed(0)}</Text>
+                                        <Text style={styles.dayDetailAmount}>{displayed.toFixed(0)} {currencySymbol}</Text>
                                     </View>
                                     );
                                 })
@@ -141,7 +164,9 @@ export default function SpendingHeatmap({ transactions, selectedYear, selectedMo
             )}
         </View>
     );
-}
+});
+
+export default SpendingHeatmap;
 
 const getStyles = (colors) => StyleSheet.create({
     card: {

@@ -1,4 +1,4 @@
-import { useState, useContext } from "react";
+import { useState, useContext, useMemo } from "react";
 import {
   View,
   Text,
@@ -13,25 +13,27 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../store/theme-context";
 import { AppContext } from "../store/app-context";
 import { getDateMinusDays } from "../utils/date";
-import { amountInEgp, txAmountInEgp } from "../utils/money";
+import { CURRENCY_SYMBOLS } from "../utils/currency";
+import { amountFromEgp, amountInEgp, resolveDisplayCurrency, txAmountInEgp } from "../utils/money";
 import CategoryChart from "../components/ExpensesOutput/CategoryChart";
 import InsightsCard from "../components/ExpensesOutput/InsightsCard";
 import HealthScoreCard from "../components/ExpensesOutput/HealthScoreCard";
 import SafeToSpendCard from "../components/ExpensesOutput/SafeToSpendCard";
+import TrendChart from "../components/ExpensesOutput/TrendChart";
 import { computeSafeToSpend } from "../utils/safeToSpend";
 
 export default function Analytics() {
   const [selectedPeriod, setSelectedPeriod] = useState(0);
-  const { transactions, accounts, categories, budgets, goals, getAccountBalance, exchangeRate } = useContext(AppContext);
+  const { transactions, accounts, categories, budgets, goals, getAccountBalance, exchangeRate, walletLinkedTxIds } = useContext(AppContext);
   const { theme, isDark } = useTheme();
   const colors = theme.colors;
   const navigation = useNavigation();
-  const styles = getStyles(colors);
+  const styles = useMemo(() => getStyles(colors), [colors]);
   const { t } = useTranslation();
 
   const gradientColors = isDark
-    ? ["#4338CA", "#6366F1", "#7C3AED"]
-    : ["#4F46E5", "#6366F1", "#8B5CF6"];
+    ? ["#9D174D", "#DB2777", "#F472B6"]
+    : ["#9D174D", "#DB2777", "#EC4899"];
 
   const PERIODS = [
     { labelKey: "period7d", days: 7 },
@@ -41,40 +43,44 @@ export default function Analytics() {
 
   const period = PERIODS[selectedPeriod];
 
-  const getStartOfMonth = () => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  };
+  const filtered = useMemo(() => {
+    if (period.days === null) return transactions;
+    if (period.days === "thisMonth") {
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      return transactions.filter((tx) => tx.date >= startOfMonth && !walletLinkedTxIds.has(tx.id));
+    }
+    const cutoff = getDateMinusDays(new Date(), period.days);
+    return transactions.filter((tx) => tx.date > cutoff && !walletLinkedTxIds.has(tx.id));
+  }, [transactions, period.days, walletLinkedTxIds]);
 
-  const filtered =
-    period.days === null
-      ? transactions
-      : period.days === "thisMonth"
-        ? transactions.filter((tx) => tx.date >= getStartOfMonth())
-        : transactions.filter(
-          (tx) => tx.date > getDateMinusDays(new Date(), period.days)
-        );
-
-  const totalBalance = accounts.reduce((sum, acc) => {
-    const converted = amountInEgp(getAccountBalance(acc.id), acc.currency || "EGP", exchangeRate);
-    return converted == null ? sum : sum + converted;
-  }, 0);
+  const totalBalance = useMemo(() =>
+    accounts.reduce((sum, acc) => {
+      const converted = amountInEgp(getAccountBalance(acc.id), acc.currency || "EGP", exchangeRate);
+      return converted == null ? sum : sum + converted;
+    }, 0), [accounts, getAccountBalance, exchangeRate]);
   const balancePositive = totalBalance >= 0;
 
-  const income = filtered
-    .filter((tx) => tx.type === "income")
-    .reduce((s, tx) => {
+  const displayCurrency = resolveDisplayCurrency(accounts, exchangeRate);
+  const currencySymbol = CURRENCY_SYMBOLS[displayCurrency] || displayCurrency;
+  const shownBalance = amountFromEgp(totalBalance, displayCurrency, exchangeRate) ?? 0;
+
+  const { income, expenses, net, netPositive } = useMemo(() => {
+    let inc = 0, exp = 0;
+    filtered.forEach((tx) => {
       const amt = txAmountInEgp(tx, accounts, exchangeRate);
-      return amt == null ? s : s + amt;
-    }, 0);
-  const expenses = filtered
-    .filter((tx) => tx.type === "expense")
-    .reduce((s, tx) => {
-      const amt = txAmountInEgp(tx, accounts, exchangeRate);
-      return amt == null ? s : s + amt;
-    }, 0);
-  const net = income - expenses;
-  const netPositive = net >= 0;
+      if (amt == null) return;
+      if (tx.type === "income") inc += amt;
+      else if (tx.type === "expense") exp += amt;
+    });
+    const n = inc - exp;
+    return {
+      income: amountFromEgp(inc, displayCurrency, exchangeRate) ?? 0,
+      expenses: amountFromEgp(exp, displayCurrency, exchangeRate) ?? 0,
+      net: amountFromEgp(n, displayCurrency, exchangeRate) ?? 0,
+      netPositive: n >= 0,
+    };
+  }, [filtered, accounts, exchangeRate, displayCurrency]);
 
   const hasExpenses = filtered.some(
     (tx) => tx.type === "expense" && tx.category_id != null
@@ -112,7 +118,7 @@ export default function Analytics() {
         <View style={styles.heroDecor2} />
         <Text style={styles.heroLabel}>{t("analytics.totalBalance")}</Text>
         <View style={styles.heroAmountRow}>
-          <Text style={styles.heroAmount}>{totalBalance.toFixed(2)} EGP</Text>
+          <Text style={styles.heroAmount}>{shownBalance.toFixed(2)} {currencySymbol}</Text>
           <View style={[
             styles.heroPill,
             { backgroundColor: balancePositive ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.18)" }
@@ -172,6 +178,7 @@ export default function Analytics() {
           bg={colors.incomeBg}
           icon="arrow-down"
           colors={colors}
+          currencySymbol={currencySymbol}
         />
         <StatCard
           label={t("analytics.expenses")}
@@ -180,6 +187,7 @@ export default function Analytics() {
           bg={colors.expenseBg}
           icon="arrow-up"
           colors={colors}
+          currencySymbol={currencySymbol}
         />
         <StatCard
           label={t("analytics.net")}
@@ -188,8 +196,12 @@ export default function Analytics() {
           bg={netPositive ? colors.incomeBg : colors.expenseBg}
           icon={netPositive ? "trending-up" : "trending-down"}
           colors={colors}
+          currencySymbol={currencySymbol}
         />
       </View>
+
+      {/* ── Trend Chart ── */}
+      <TrendChart />
 
       {/* ── Spending Insights ── */}
       <InsightsCard
@@ -251,6 +263,18 @@ export default function Analytics() {
         <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
       </Pressable>
 
+      {/* ── Budget Dashboard ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("BudgetDashboard")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: "#05966918" }]}>
+          <Ionicons name="pie-chart" size={18} color="#059669" />
+        </View>
+        <Text style={styles.manageBtnText}>{t("budget.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
       {/* ── Savings Goals ── */}
       <Pressable
         style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
@@ -260,6 +284,18 @@ export default function Analytics() {
           <Ionicons name="ribbon-outline" size={18} color={colors.incomeColor} />
         </View>
         <Text style={styles.manageBtnText}>{t("goals.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
+      {/* ── Savings Wallets ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("SavingsWallets")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: "#059669" + "18" }]}>
+          <Ionicons name="wallet-outline" size={18} color="#059669" />
+        </View>
+        <Text style={styles.manageBtnText}>{t("wallet.title")}</Text>
         <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
       </Pressable>
 
@@ -275,6 +311,30 @@ export default function Analytics() {
         <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
       </Pressable>
 
+      {/* ── Subscriptions & renewals ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("Subscriptions")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: colors.accent500 + "18" }]}>
+          <Ionicons name="albums-outline" size={18} color={colors.accent500} />
+        </View>
+        <Text style={styles.manageBtnText}>{t("subscriptions.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
+      {/* ── Net worth history ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("NetWorthHistory")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: colors.incomeColor + "18" }]}>
+          <Ionicons name="trending-up-outline" size={18} color={colors.incomeColor} />
+        </View>
+        <Text style={styles.manageBtnText}>{t("netWorth.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
       {/* ── Bill Reminders ── */}
       <Pressable
         style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
@@ -287,12 +347,36 @@ export default function Analytics() {
         <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
       </Pressable>
 
+      {/* ── Debt Tracker ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("DebtTracker")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: "#F59E0B" + "18" }]}>
+          <Ionicons name="people-outline" size={18} color="#F59E0B" />
+        </View>
+        <Text style={styles.manageBtnText}>{t("debts.title")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
+      {/* ── Split Bills ── */}
+      <Pressable
+        style={({ pressed }) => [styles.manageBtn, pressed && styles.manageBtnPressed]}
+        onPress={() => navigation.navigate("SplitBills")}
+      >
+        <View style={[styles.manageBtnIcon, { backgroundColor: "#2563EB" + "18" }]}>
+          <Ionicons name="people" size={18} color="#2563EB" />
+        </View>
+        <Text style={styles.manageBtnText}>{t("splits.screenTitle")}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.gray500} />
+      </Pressable>
+
       <View style={{ height: 90 }} />
     </ScrollView>
   );
 }
 
-function StatCard({ label, value, color, bg, icon, colors }) {
+function StatCard({ label, value, color, bg, icon, colors, currencySymbol = "EGP" }) {
   const styles = getStatStyles(colors);
   return (
     <View style={styles.card}>
@@ -302,7 +386,7 @@ function StatCard({ label, value, color, bg, icon, colors }) {
       </View>
       <Text style={styles.label}>{label}</Text>
       <Text style={[styles.value, { color }]}>{value}</Text>
-      <Text style={styles.currency}>EGP</Text>
+      <Text style={styles.currency}>{currencySymbol}</Text>
     </View>
   );
 }

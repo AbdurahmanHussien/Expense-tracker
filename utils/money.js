@@ -32,3 +32,22 @@ export function spendTotalsSkippedUsd(transactions, accounts, rate) {
   );
   return sumTxInEgp(expenses, accounts, rate).skippedUsd;
 }
+
+export function resolveDisplayCurrency(accounts, rate) {
+  const currencies = [
+    ...new Set((accounts || []).map((account) => account.currency || "EGP")),
+  ];
+  if (currencies.length === 1 && currencies[0] === "USD" && rate) {
+    return "USD";
+  }
+  return "EGP";
+}
+
+export function amountFromEgp(egpAmount, displayCurrency, rate) {
+  if (egpAmount == null) return null;
+  if (displayCurrency === "USD") {
+    if (!rate) return null;
+    return egpAmount / rate;
+  }
+  return egpAmount;
+}
