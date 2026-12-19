@@ -2,9 +2,11 @@ import { View, Text, StyleSheet, Pressable, Animated } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useContext, useRef } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
 import { getFormattedDate } from "../../utils/date";
 import { AppContext } from "../../store/app-context";
+import { categoryLabel } from "../../utils/categoryLabel";
 
 function ExpenseItem({
   id,
@@ -18,6 +20,7 @@ function ExpenseItem({
 }) {
   const navigation = useNavigation();
   const { accounts, categories } = useContext(AppContext);
+  const { t } = useTranslation();
   const { theme } = useTheme();
   const colors = theme.colors;
   const scaleAnim = useRef(new Animated.Value(1)).current;
@@ -138,7 +141,7 @@ function ExpenseItem({
                     ]}
                     numberOfLines={1}
                   >
-                    {category.name}
+                    {categoryLabel(category, t)}
                   </Text>
                 </View>
               )}

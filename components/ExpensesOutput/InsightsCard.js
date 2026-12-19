@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
 import { txAmountInEgp, sumTxInEgp } from "../../utils/money";
+import { categoryLabel } from "../../utils/categoryLabel";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -44,7 +45,7 @@ const InsightsCard = memo(function InsightsCard({ transactions, categories, budg
             insights.push({
                 icon: topCat.icon,
                 color: topCat.color,
-                text: t("insights.topCategory", { name: topCat.name, amount: catTotals[topCatId].toFixed(0) }),
+                text: t("insights.topCategory", { name: categoryLabel(topCat, t), amount: catTotals[topCatId].toFixed(0) }),
             });
         }
     }
@@ -101,8 +102,8 @@ const InsightsCard = memo(function InsightsCard({ transactions, categories, budg
                     icon: over ? "warning" : "alert-circle",
                     color: over ? colors.error500 : colors.accent500 || "#F59E0B",
                     text: over
-                        ? t("insights.budgetOver", { name: cat.name })
-                        : t("insights.budgetNear", { name: cat.name, pct: worstPct.toFixed(0) }),
+                        ? t("insights.budgetOver", { name: categoryLabel(cat, t) })
+                        : t("insights.budgetNear", { name: categoryLabel(cat, t), pct: worstPct.toFixed(0) }),
                 });
             }
         }

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
 import { AppContext } from "../../store/app-context";
 import { convertToEgp } from "../../utils/currency";
+import { categoryLabel } from "../../utils/categoryLabel";
 
 function CategoryChart({ transactions }) {
   const { theme } = useTheme();
@@ -90,7 +91,7 @@ function CategoryChart({ transactions }) {
                   <Ionicons name={cat.icon} size={14} color={cat.color} />
                 </View>
                 <Text style={styles.catName} numberOfLines={1}>
-                  {cat.name}
+                  {categoryLabel(cat, t)}
                 </Text>
               </View>
               <View style={styles.amountCol}>

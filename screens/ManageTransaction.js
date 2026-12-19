@@ -31,6 +31,7 @@ import { evaluateExpenseAlerts, persistExpenseAlertSignals } from "../utils/spen
 import { buildRoastSummary, composeSpendNotification, getAiCoachSettings } from "../utils/roast";
 import { getLocalDateString } from "../utils/date";
 import { txAmountInEgp } from "../utils/money";
+import { categoryLabel } from "../utils/categoryLabel";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
 import ErrorOverlay from "../components/UI/ErrorOverlay";
 
@@ -267,7 +268,8 @@ function ManageTransaction({ route, navigation }) {
           });
 
           if (alert?.strongest) {
-            const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
+            const cat = appCtx.categories.find((c) => c.id === txData.category_id);
+            const catName = cat ? categoryLabel(cat, t) : "";
             const settings = await getAiCoachSettings();
             const amountEgp = txAmountInEgp(savedExpense, appCtx.accounts, appCtx.exchangeRate);
             const summary = buildRoastSummary({

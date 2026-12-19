@@ -14,6 +14,7 @@ import {
     deleteRecurring as deleteRecurringDB,
 } from "../utils/database";
 import { getLocalDateString, parseLocalDate } from "../utils/date";
+import { categoryLabel } from "../utils/categoryLabel";
 
 const FREQUENCIES = ["daily", "weekly", "monthly"];
 const TYPES = ["expense", "income", "transfer"];
@@ -333,7 +334,7 @@ export default function RecurringTransactions({ navigation }) {
                                             >
                                                 <Ionicons name={cat.icon} size={12} color={categoryId === cat.id ? "white" : cat.color} />
                                                 <Text style={[styles.chipText, categoryId === cat.id && { color: "white" }]}>
-                                                    {cat.name}
+                                                    {categoryLabel(cat, t)}
                                                 </Text>
                                             </Pressable>
                                         ))}

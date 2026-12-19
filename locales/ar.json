@@ -109,7 +109,17 @@
     "color": "اللون",
     "preview": "معاينة",
     "deleteCategory": "حذف الفئة",
-    "deleteCategoryMsg": "حذف \"{{name}}\"؟ ستصبح المعاملات في هذه الفئة بدون فئة."
+    "deleteCategoryMsg": "حذف \"{{name}}\"؟ ستصبح المعاملات في هذه الفئة بدون فئة.",
+    "defaults": {
+      "food": "أكل وشرب",
+      "transport": "مواصلات",
+      "shopping": "تسوق",
+      "bills": "فواتير ومرافق",
+      "entertainment": "ترفيه",
+      "health": "صحة",
+      "education": "تعليم",
+      "other": "أخرى"
+    }
   },
   "analytics": {
     "totalBalance": "الرصيد الإجمالي",

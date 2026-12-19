@@ -20,6 +20,7 @@ import { useTheme } from "../store/theme-context";
 import ExpensesOutput from "../components/ExpensesOutput/ExpensesOutput";
 import IconButton from "../components/UI/IconButton";
 import { getLocalDateString } from "../utils/date";
+import { categoryLabel } from "../utils/categoryLabel";
 
 function AllExpenses() {
   const { transactions, accounts, categories, tags } = useContext(AppContext);
@@ -61,9 +62,9 @@ function AllExpenses() {
 
   const catNameById = useMemo(() => {
     const m = {};
-    categories.forEach((c) => { m[c.id] = (c.name || "").toLowerCase(); });
+    categories.forEach((c) => { m[c.id] = (categoryLabel(c, t) || "").toLowerCase(); });
     return m;
-  }, [categories]);
+  }, [categories, t]);
 
   const accNameById = useMemo(() => {
     const m = {};
@@ -158,7 +159,7 @@ function AllExpenses() {
       const header = "Date,Type,Category,Account,Amount,Description\n";
       const rows = filtered.map(tx => {
         const cat = categories.find(c => c.id === tx.category_id);
-        const catName = cat ? cat.name : "";
+        const catName = cat ? categoryLabel(cat, t) : "";
         const acc = accounts.find(a => a.id === tx.account_id);
         const accName = acc ? acc.name : "";
 
@@ -377,7 +378,7 @@ function AllExpenses() {
                 color={active ? "#FFF" : cat.color}
               />
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {cat.name}
+                {categoryLabel(cat, t)}
               </Text>
             </Pressable>
           );

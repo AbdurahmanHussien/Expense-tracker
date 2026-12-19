@@ -23,6 +23,7 @@ import {
   getAiCoachSettings,
 } from "./utils/roast";
 import { txAmountInEgp } from "./utils/money";
+import { categoryLabel } from "./utils/categoryLabel";
 import { fetchUsdToEgpRate } from "./utils/currency";
 
 import ManageTransaction from "./screens/ManageTransaction";
@@ -478,7 +479,8 @@ async function alertAutoLoggedExpense({
   });
 
   if (alert?.strongest) {
-    const catName = categories.find((c) => c.id === expense.category_id)?.name || "";
+    const cat = categories.find((c) => c.id === expense.category_id);
+    const catName = cat ? categoryLabel(cat, i18n.t.bind(i18n)) : "";
     const settings = await getAiCoachSettings();
     const amountEgp = txAmountInEgp(expense, accounts, exchangeRate);
     const summary = buildRoastSummary({

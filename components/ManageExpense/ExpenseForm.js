@@ -10,6 +10,7 @@ import { useTheme } from "../../store/theme-context";
 import { getFormattedDate } from "../../utils/date";
 import { AppContext } from "../../store/app-context";
 import { fetchUsdToEgpRate, convertCurrency } from "../../utils/currency";
+import { categoryLabel } from "../../utils/categoryLabel";
 
 function TransactionForm({
   submitButtonLabel,
@@ -190,7 +191,7 @@ function TransactionForm({
     { value: null, label: t("form.none") },
     ...categories.map((cat) => ({
       value: cat.id,
-      label: cat.name,
+      label: categoryLabel(cat, t),
       icon: cat.icon,
       color: cat.color,
     })),
@@ -482,7 +483,7 @@ function CategoryPicker({ categories, selectedId, onSelect, colors }) {
                 isSelected && { color: cat.color, fontWeight: "700" },
               ]}
             >
-              {cat.name}
+              {categoryLabel(cat, t)}
             </Text>
           </Pressable>
         );

@@ -109,7 +109,17 @@
     "color": "Color",
     "preview": "Preview",
     "deleteCategory": "Delete Category",
-    "deleteCategoryMsg": "Delete \"{{name}}\"? Transactions in this category will become uncategorised."
+    "deleteCategoryMsg": "Delete \"{{name}}\"? Transactions in this category will become uncategorised.",
+    "defaults": {
+      "food": "Food & Dining",
+      "transport": "Transport",
+      "shopping": "Shopping",
+      "bills": "Bills & Utilities",
+      "entertainment": "Entertainment",
+      "health": "Health",
+      "education": "Education",
+      "other": "Other"
+    }
   },
   "analytics": {
     "totalBalance": "Total Balance",
