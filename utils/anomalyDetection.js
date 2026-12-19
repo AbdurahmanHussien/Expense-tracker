@@ -1,4 +1,5 @@
 import { getLocalDateString } from "./date";
+import { txAmountInEgp } from "./money";
 
 /**
  * Lightweight spending anomaly detection engine.
@@ -9,12 +10,18 @@ import { getLocalDateString } from "./date";
  * Detects if today's spending is unusually high.
  * @param {Array} transactions - All transactions
  * @param {Object} newTransaction - The newly added transaction
+ * @param {Array} accounts - Accounts used to resolve currency
+ * @param {number|null} exchangeRate - USD to EGP rate
+ * @param {Date} [now] - Calendar day to treat as today
  * @returns {{ isAnomaly: boolean, message: string, severity: string } | null}
  */
-export function detectDailyAnomaly(transactions, newTransaction) {
+export function detectDailyAnomaly(transactions, newTransaction, accounts, exchangeRate, now = new Date()) {
   if (newTransaction.type !== "expense") return null;
 
-  const today = new Date();
+  const newAmountEgp = txAmountInEgp(newTransaction, accounts, exchangeRate);
+  if (newAmountEgp == null) return null;
+
+  const today = now;
   const todayStr = getLocalDateString(today);
 
   // Get last 30 days of expenses (excluding today)
@@ -33,8 +40,11 @@ export function detectDailyAnomaly(transactions, newTransaction) {
     if (txStr === todayStr) return; // Don't include today
     if (txDate < thirtyDaysAgo) return;
 
-    totalLast30 += tx.amount;
-    dailySpending[txStr] = (dailySpending[txStr] || 0) + tx.amount;
+    const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+    if (amountEgp == null) return;
+
+    totalLast30 += amountEgp;
+    dailySpending[txStr] = (dailySpending[txStr] || 0) + amountEgp;
   });
 
   daysWithExpenses = Object.keys(dailySpending).length;
@@ -43,11 +53,15 @@ export function detectDailyAnomaly(transactions, newTransaction) {
   const avgDaily = totalLast30 / 30;
 
   // Calculate today's total including the new transaction
-  let todayTotal = newTransaction.amount;
+  let todayTotal = newAmountEgp;
   transactions.forEach((tx) => {
     if (tx.type !== "expense") return;
     const txStr = getLocalDateString(new Date(tx.date));
-    if (txStr === todayStr) todayTotal += tx.amount;
+    if (txStr === todayStr) {
+      const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+      if (amountEgp == null) return;
+      todayTotal += amountEgp;
+    }
   });
 
   const ratio = todayTotal / avgDaily;
@@ -81,13 +95,16 @@ export function detectDailyAnomaly(transactions, newTransaction) {
  * Detects if spending in a category is unusually high this month.
  * @param {Array} transactions - All transactions
  * @param {number} categoryId - The category to check
- * @param {number} newAmount - The amount of the new transaction
+ * @param {number} newAmountEgp - The new transaction amount already converted to EGP
+ * @param {Array} accounts - Accounts used to resolve currency
+ * @param {number|null} exchangeRate - USD to EGP rate
+ * @param {Date} [now] - Calendar month to treat as current
  * @returns {{ isAnomaly: boolean, message: string } | null}
  */
-export function detectCategoryAnomaly(transactions, categoryId, newAmount) {
+export function detectCategoryAnomaly(transactions, categoryId, newAmountEgp, accounts, exchangeRate, now = new Date()) {
   if (!categoryId) return null;
+  if (newAmountEgp == null) return null;
 
-  const now = new Date();
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
 
@@ -99,20 +116,23 @@ export function detectCategoryAnomaly(transactions, categoryId, newAmount) {
     monthTotals[key] = 0;
   }
 
-  let currentMonthTotal = newAmount;
+  let currentMonthTotal = newAmountEgp;
 
   transactions.forEach((tx) => {
     if (tx.type !== "expense" || tx.category_id !== categoryId) return;
+    const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+    if (amountEgp == null) return;
+
     const txDate = new Date(tx.date);
     const txMonth = txDate.getMonth();
     const txYear = txDate.getFullYear();
 
     if (txMonth === currentMonth && txYear === currentYear) {
-      currentMonthTotal += tx.amount;
+      currentMonthTotal += amountEgp;
     } else {
       const key = `${txYear}-${txMonth}`;
       if (key in monthTotals) {
-        monthTotals[key] += tx.amount;
+        monthTotals[key] += amountEgp;
       }
     }
   });
@@ -143,20 +163,31 @@ export function detectCategoryAnomaly(transactions, categoryId, newAmount) {
  * Detects if a single transaction is unusually large.
  * @param {Array} transactions - All transactions
  * @param {Object} newTransaction - The newly added transaction
+ * @param {Array} accounts - Accounts used to resolve currency
+ * @param {number|null} exchangeRate - USD to EGP rate
  * @returns {{ isAnomaly: boolean, message: string } | null}
  */
-export function detectLargeTransaction(transactions, newTransaction) {
+export function detectLargeTransaction(transactions, newTransaction, accounts, exchangeRate) {
   if (newTransaction.type !== "expense") return null;
 
-  const expenses = transactions.filter((tx) => tx.type === "expense");
-  if (expenses.length < 10) return null;
+  const newAmountEgp = txAmountInEgp(newTransaction, accounts, exchangeRate);
+  if (newAmountEgp == null) return null;
 
-  const amounts = expenses.map((tx) => tx.amount).sort((a, b) => a - b);
+  const amounts = [];
+  transactions.forEach((tx) => {
+    if (tx.type !== "expense") return;
+    const amountEgp = txAmountInEgp(tx, accounts, exchangeRate);
+    if (amountEgp == null) return;
+    amounts.push(amountEgp);
+  });
+  if (amounts.length < 10) return null;
+
+  amounts.sort((a, b) => a - b);
   const median = amounts[Math.floor(amounts.length / 2)];
 
   if (median <= 0) return null;
 
-  const ratio = newTransaction.amount / median;
+  const ratio = newAmountEgp / median;
   if (ratio >= 5) {
     return {
       isAnomaly: true,

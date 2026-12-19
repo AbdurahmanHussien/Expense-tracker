@@ -1,31 +1,30 @@
 import { View, Text, StyleSheet } from "react-native";
+import { useMemo, memo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
+import { txAmountInEgp, sumTxInEgp } from "../../utils/money";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export default function InsightsCard({ transactions, categories, budgets, accounts }) {
+const InsightsCard = memo(function InsightsCard({ transactions, categories, budgets, accounts, exchangeRate }) {
     const { theme } = useTheme();
     const colors = theme.colors;
     const { t } = useTranslation();
-    const styles = getStyles(colors);
+    const styles = useMemo(() => getStyles(colors), [colors]);
 
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+    const toEgp = (tx) => txAmountInEgp(tx, accounts, exchangeRate);
 
-    const thisMonthExpenses = transactions.filter(tx =>
-        tx.type === "expense" && tx.date >= startOfMonth
-    );
-    const prevMonthExpenses = transactions.filter(tx =>
-        tx.type === "expense" && tx.date >= prevMonthStart && tx.date <= prevMonthEnd
-    );
-
-    // Account currency map
-    const accCurrencyMap = {};
-    accounts.forEach(a => { accCurrencyMap[a.id] = a.currency || "EGP"; });
+    const { thisMonthExpenses, prevMonthExpenses } = useMemo(() => {
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+        return {
+            thisMonthExpenses: transactions.filter(tx => tx.type === "expense" && tx.date >= startOfMonth),
+            prevMonthExpenses: transactions.filter(tx => tx.type === "expense" && tx.date >= prevMonthStart && tx.date <= prevMonthEnd),
+        };
+    }, [transactions]);
 
     const insights = [];
 
@@ -34,7 +33,9 @@ export default function InsightsCard({ transactions, categories, budgets, accoun
         const catTotals = {};
         thisMonthExpenses.forEach(tx => {
             if (tx.category_id) {
-                catTotals[tx.category_id] = (catTotals[tx.category_id] || 0) + tx.amount;
+                const amountEgp = toEgp(tx);
+                if (amountEgp == null) return;
+                catTotals[tx.category_id] = (catTotals[tx.category_id] || 0) + amountEgp;
             }
         });
         const topCatId = Object.keys(catTotals).sort((a, b) => catTotals[b] - catTotals[a])[0];
@@ -49,8 +50,8 @@ export default function InsightsCard({ transactions, categories, budgets, accoun
     }
 
     // 2. Month-over-month expense change
-    const thisTotal = thisMonthExpenses.reduce((s, tx) => s + tx.amount, 0);
-    const prevTotal = prevMonthExpenses.reduce((s, tx) => s + tx.amount, 0);
+    const thisTotal = sumTxInEgp(thisMonthExpenses, accounts, exchangeRate).total;
+    const prevTotal = sumTxInEgp(prevMonthExpenses, accounts, exchangeRate).total;
     if (prevTotal > 0) {
         const pct = ((thisTotal - prevTotal) / prevTotal) * 100;
         const up = pct > 0;
@@ -67,7 +68,9 @@ export default function InsightsCard({ transactions, categories, budgets, accoun
     // 3. Highest spending day of week (overall)
     const dayTotals = [0, 0, 0, 0, 0, 0, 0];
     transactions.filter(tx => tx.type === "expense").forEach(tx => {
-        dayTotals[tx.date.getDay()] += tx.amount;
+        const amountEgp = toEgp(tx);
+        if (amountEgp == null) return;
+        dayTotals[tx.date.getDay()] += amountEgp;
     });
     const topDay = dayTotals.indexOf(Math.max(...dayTotals));
     if (dayTotals[topDay] > 0) {
@@ -82,8 +85,11 @@ export default function InsightsCard({ transactions, categories, budgets, accoun
     if (budgets.length > 0) {
         let worstBudget = null; let worstPct = 0;
         budgets.forEach(b => {
-            const spent = thisMonthExpenses.filter(tx => tx.category_id === b.category_id)
-                .reduce((s, tx) => s + tx.amount, 0);
+            const spent = sumTxInEgp(
+                thisMonthExpenses.filter(tx => tx.category_id === b.category_id),
+                accounts,
+                exchangeRate
+            ).total;
             const pct = b.monthly_limit > 0 ? (spent / b.monthly_limit) * 100 : 0;
             if (pct > worstPct) { worstPct = pct; worstBudget = b; }
         });
@@ -120,7 +126,9 @@ export default function InsightsCard({ transactions, categories, budgets, accoun
             ))}
         </View>
     );
-}
+});
+
+export default InsightsCard;
 
 const getStyles = (colors) => StyleSheet.create({
     card: {

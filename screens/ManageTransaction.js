@@ -28,6 +28,7 @@ import {
 import { scheduleBudgetWarningNotification, scheduleAnomalyNotification } from "../utils/notifications";
 import { detectDailyAnomaly, detectCategoryAnomaly, detectLargeTransaction } from "../utils/anomalyDetection";
 import { getLocalDateString } from "../utils/date";
+import { txAmountInEgp } from "../utils/money";
 import LoadingOverlay from "../components/UI/LoadingOverlay";
 import ErrorOverlay from "../components/UI/ErrorOverlay";
 
@@ -210,12 +211,15 @@ function ManageTransaction({ route, navigation }) {
               const d = new Date(tx.date);
               if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
                 if (isEditing && tx.id === editedTxId) return;
-                previousTotal += tx.amount;
+                const amountEgp = txAmountInEgp(tx, appCtx.accounts, appCtx.exchangeRate);
+                if (amountEgp == null) return;
+                previousTotal += amountEgp;
               }
             }
           });
 
-          const newTotal = previousTotal + txData.amount;
+          const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
+          const newTotal = previousTotal + (newAmountEgp == null ? 0 : newAmountEgp);
 
           const wasOver80 = previousTotal >= limit * 0.8;
           const isOver80 = newTotal >= limit * 0.8;
@@ -238,7 +242,12 @@ function ManageTransaction({ route, navigation }) {
 
       // Smart anomaly detection (only for new expenses)
       if (!isEditing && txData.type === "expense") {
-        const dailyAnomaly = detectDailyAnomaly(appCtx.transactions, txData);
+        const dailyAnomaly = detectDailyAnomaly(
+          appCtx.transactions,
+          txData,
+          appCtx.accounts,
+          appCtx.exchangeRate
+        );
         if (dailyAnomaly) {
           scheduleAnomalyNotification(
             t("anomaly.dailyTitle"),
@@ -247,17 +256,31 @@ function ManageTransaction({ route, navigation }) {
         }
 
         if (txData.category_id) {
-          const catAnomaly = detectCategoryAnomaly(appCtx.transactions, txData.category_id, txData.amount);
-          if (catAnomaly) {
-            const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
-            scheduleAnomalyNotification(
-              t("anomaly.categoryTitle"),
-              t("anomaly.categoryBody", { category: catName, pct: catAnomaly.pct })
+          const newAmountEgp = txAmountInEgp(txData, appCtx.accounts, appCtx.exchangeRate);
+          if (newAmountEgp != null) {
+            const catAnomaly = detectCategoryAnomaly(
+              appCtx.transactions,
+              txData.category_id,
+              newAmountEgp,
+              appCtx.accounts,
+              appCtx.exchangeRate
             );
+            if (catAnomaly) {
+              const catName = appCtx.categories.find((c) => c.id === txData.category_id)?.name || "";
+              scheduleAnomalyNotification(
+                t("anomaly.categoryTitle"),
+                t("anomaly.categoryBody", { category: catName, pct: catAnomaly.pct })
+              );
+            }
           }
         }
 
-        const largeAnomaly = detectLargeTransaction(appCtx.transactions, txData);
+        const largeAnomaly = detectLargeTransaction(
+          appCtx.transactions,
+          txData,
+          appCtx.accounts,
+          appCtx.exchangeRate
+        );
         if (largeAnomaly) {
           scheduleAnomalyNotification(
             t("anomaly.largeTitle"),
