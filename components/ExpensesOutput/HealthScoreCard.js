@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
+import { sumTxInEgp } from "../../utils/money";
 
 function PillarBar({ label, value, color, colors }) {
     return (
@@ -29,8 +30,8 @@ export default function HealthScoreCard({ transactions, budgets, goals, accounts
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
         const thisMonthTx = transactions.filter(tx => tx.date >= startOfMonth);
-        const income = thisMonthTx.filter(tx => tx.type === "income").reduce((s, tx) => s + tx.amount, 0);
-        const expenses = thisMonthTx.filter(tx => tx.type === "expense").reduce((s, tx) => s + tx.amount, 0);
+        const income = sumTxInEgp(thisMonthTx.filter(tx => tx.type === "income"), accounts, exchangeRate).total;
+        const expenses = sumTxInEgp(thisMonthTx.filter(tx => tx.type === "expense"), accounts, exchangeRate).total;
 
         // Pillar 1: Savings rate (0-40 pts)
         let savingsRate = 0;
@@ -48,9 +49,11 @@ export default function HealthScoreCard({ transactions, budgets, goals, accounts
         let budgetPts = 30;
         if (budgets.length > 0) {
             const pcts = budgets.map(b => {
-                const spent = thisMonthTx
-                    .filter(tx => tx.type === "expense" && tx.category_id === b.category_id)
-                    .reduce((s, tx) => s + tx.amount, 0);
+                const spent = sumTxInEgp(
+                    thisMonthTx.filter(tx => tx.type === "expense" && tx.category_id === b.category_id),
+                    accounts,
+                    exchangeRate
+                ).total;
                 return b.monthly_limit > 0 ? Math.min((spent / b.monthly_limit) * 100, 150) : 0;
             });
             const avgUsage = pcts.reduce((s, p) => s + p, 0) / pcts.length;

@@ -14,7 +14,10 @@
     "addTransaction": "إضافة معاملة",
     "editTransaction": "تعديل المعاملة",
     "addAccount": "إضافة حساب",
-    "editAccount": "تعديل الحساب"
+    "editAccount": "تعديل الحساب",
+    "subscriptions": "الاشتراكات",
+    "netWorth": "صافي الثروة",
+    "settings": "الإعدادات"
   },
   "common": {
     "cancel": "إلغاء",
@@ -24,7 +27,9 @@
     "add": "إضافة",
     "ok": "حسناً",
     "language": "اللغة",
-    "error": "خطأ"
+    "error": "خطأ",
+    "hide": "إخفاء",
+    "show": "عرض"
   },
   "recent": {
     "7days": "7 أيام",
@@ -51,6 +56,7 @@
     "expense": "مصروف",
     "income": "دخل",
     "transfer": "تحويل",
+    "type": "النوع",
     "amount": "المبلغ",
     "amountCurrency": "المبلغ ({{currency}})",
     "currencyConversion": "تحويل العملة",
@@ -74,10 +80,14 @@
     "errorTransferAccount": "اختر حساباً مختلفاً",
     "deleteTransaction": "حذف المعاملة",
     "failedSave": "فشل في حفظ المعاملة",
-    "failedDelete": "فشل في حذف المعاملة"
+    "failedDelete": "فشل في حذف المعاملة",
+    "notes": "ملاحظات",
+    "notesPlaceholder": "ملاحظات قابلة للبحث (اختياري)"
   },
   "accounts": {
-    "totalBalanceEgp": "الرصيد الإجمالي (ج.م)",
+    "totalBalanceEgp": "الرصيد الإجمالي",
+    "balance": "الرصيد",
+    "egp": "ج.م",
     "fetchRate": "تحديث السعر",
     "rateStale": "السعر قد يكون قديماً — اضغط للتحديث",
     "rateUnavailable": "السعر غير متاح — اضغط للإعادة",
@@ -108,7 +118,17 @@
     "color": "اللون",
     "preview": "معاينة",
     "deleteCategory": "حذف الفئة",
-    "deleteCategoryMsg": "حذف \"{{name}}\"؟ ستصبح المعاملات في هذه الفئة بدون فئة."
+    "deleteCategoryMsg": "حذف \"{{name}}\"؟ ستصبح المعاملات في هذه الفئة بدون فئة.",
+    "defaults": {
+      "food": "أكل وشرب",
+      "transport": "مواصلات",
+      "shopping": "تسوق",
+      "bills": "فواتير ومرافق",
+      "entertainment": "ترفيه",
+      "health": "صحة",
+      "education": "تعليم",
+      "other": "أخرى"
+    }
   },
   "analytics": {
     "totalBalance": "الرصيد الإجمالي",
@@ -129,6 +149,11 @@
     "period7d": "7 أيام",
     "period2w": "اسبوعين"
   },
+  "safeToSpend": {
+    "title": "آمن للإنفاق اليوم",
+    "amount": "{{amount}} ج.م",
+    "spentToday": "أُنفق اليوم: {{amount}} ج.م"
+  },
   "language": {
     "selectLanguage": "اختر اللغة",
     "restartTitle": "يجب إعادة التشغيل",
@@ -142,13 +167,26 @@
     "budgetWarning80Title": "اقتربت من الميزانية ⚠️",
     "budgetWarning80Body": "لقد وصلت إلى {{percent}}% من ميزانية {{category}}.",
     "budgetWarning100Title": "تجاوزت الميزانية 🚨",
-    "budgetWarning100Body": "لقد تجاوزت ميزانية {{category}} بمقدار {{amount}}!"
+    "budgetWarning100Body": "لقد تجاوزت ميزانية {{category}} بمقدار {{amount}}!",
+    "billDueTodayTitle": "فاتورة مستحقة اليوم",
+    "billDueTodayBody": "{{name}} مستحقة اليوم.",
+    "billDueTomorrowTitle": "فاتورة مستحقة غداً",
+    "billDueTomorrowBody": "{{name}} مستحقة غداً."
   },
   "search": {
     "placeholder": "بحث في المعاملات...",
+    "hasPhotoHint": "نصيحة: اكتب \"has:photo\" للبحث عن المعاملات التي تحتوي على صور",
     "all": "الكل",
     "results": "{{count}} نتيجة",
-    "clearAll": "مسح الكل"
+    "clearAll": "مسح الكل",
+    "dateRange": "نطاق التاريخ",
+    "dateFrom": "من",
+    "dateTo": "إلى",
+    "datePlaceholder": "أي تاريخ",
+    "presetThisMonth": "هذا الشهر",
+    "presetLastMonth": "الشهر الماضي",
+    "preset30d": "آخر 30 يوم",
+    "preset90d": "آخر 90 يوم"
   },
   "list": {
     "today": "اليوم",
@@ -159,7 +197,22 @@
     "monthlyBudget": "الميزانية الشهرية (اختياري)",
     "budgetPlaceholder": "مثال: 500",
     "setBudget": "تحديد الميزانية",
-    "clearHint": "اتركه فارغاً لإزالة حد الميزانية"
+    "clearHint": "اتركه فارغاً لإزالة حد الميزانية",
+    "title": "لوحة الميزانية",
+    "totalBudgeted": "إجمالي الميزانية",
+    "categories": "الفئات",
+    "over": "تجاوز",
+    "onTrack": "ضمن الحد",
+    "breakdown": "تفصيل الشهر الحالي",
+    "spent": "المنصرف",
+    "remaining": "المتبقي",
+    "budget": "الميزانية",
+    "overBy": "تجاوز بمقدار {{amount}} ج.م",
+    "unbudgeted": "بدون ميزانية",
+    "set": "تحديد",
+    "noBudgets": "لم يتم تعيين ميزانيات بعد",
+    "noBudgetsSub": "عيّن حدوداً شهرية لكل فئة لتتبع أهداف إنفاقك",
+    "manageCategories": "إدارة الفئات والميزانيات"
   },
   "monthly": {
     "title": "التقرير الشهري",
@@ -197,8 +250,8 @@
     "newGoal": "هدف جديد",
     "deleteGoal": "حذف الهدف",
     "deleteGoalMsg": "حذف \"{{name}}\"? لا يمكن التراجع عن هذا.",
-    "target": "المبلغ المستهدف (ج.م)",
-    "saved": "المدخر حتى الآن (ج.م)",
+    "target": "المبلغ المستهدف",
+    "saved": "المدخر حتى الآن",
     "deadline": "الموعد النهائي (اختياري)",
     "deadlinePlaceholder": "مثال: 2026-06-01",
     "namePlaceholder": "مثال: هاتف جديد, رحلة",
@@ -220,6 +273,7 @@
     "freq_daily": "يومياً",
     "freq_weekly": "أسبوعياً",
     "freq_monthly": "شهرياً",
+    "dueDay": "يوم الاستحقاق من الشهر",
     "dueIn": "خلال {{days}} يوم",
     "dueToday": "مستحق اليوم!",
     "loggedAuto": "تم تسجيل {{count}} معاملة تلقائياً"
@@ -272,5 +326,233 @@
     "high": "مرتفع",
     "noData": "لا توجد مصروفات هذا الشهر",
     "noExpenses": "لا توجد مصروفات هذا اليوم"
+  },
+  "tags": {
+    "title": "العلامات",
+    "addTag": "إضافة علامة",
+    "namePlaceholder": "اسم العلامة",
+    "create": "إنشاء",
+    "duplicate": "يوجد علامة بهذا الاسم مسبقاً.",
+    "delete": "حذف العلامة",
+    "deleteMsg": "حذف \"{{name}}\"؟ سيتم إزالتها من جميع المعاملات المرتبطة."
+  },
+  "photos": {
+    "title": "الإيصال",
+    "attach": "إرفاق صورة",
+    "deleteTitle": "حذف الصورة",
+    "deleteMsg": "هل أنت متأكد من حذف هذه الصورة؟"
+  },
+  "charts": {
+    "trend": "الاتجاه",
+    "categories": "الفئات",
+    "noData": "لا تتوفر بيانات لهذه الفترة."
+  },
+  "templates": {
+    "quickAdd": "إضافة سريعة ⚡",
+    "saveTitle": "حفظ كقالب",
+    "saveSubtitle": "حفظ هذه المعاملة كقالب لاستخدامها لاحقاً.",
+    "namePlaceholder": "اسم القالب (مثال: قهوة الصباح)",
+    "skip": "تخطي الآن",
+    "delete": "حذف القالب",
+    "deleteMsg": "هل أنت متأكد من حذف القالب \"{{name}}\"؟"
+  },
+  "debts": {
+    "title": "تتبع الديون",
+    "netPosition": "الصافي",
+    "lentLabel": "أقرضت",
+    "borrowedLabel": "اقترضت",
+    "noItems": "لا توجد ديون",
+    "noItemsHint": "تتبع الأموال التي أقرضتها أو اقترضتها.",
+    "settled": "مُسدد",
+    "recordPayment": "تسجيل دفعة",
+    "settleAll": "تسديد الكل",
+    "paymentMsg": "أدخل مبلغ الدفعة لـ {{name}}:",
+    "paymentHalf": "تسجيل دفعة جزئية بقيمة {{amount}}؟",
+    "delete": "حذف الدين",
+    "deleteMsg": "حذف سجل الدين لـ {{name}}؟",
+    "edit": "تعديل الدين",
+    "new": "دين جديد",
+    "personName": "الشخص",
+    "personPlaceholder": "مع من هذا الدين؟",
+    "amount": "المبلغ الإجمالي",
+    "dueDate": "تاريخ الاستحقاق",
+    "notes": "ملاحظات",
+    "notesPlaceholder": "أضف أي ملاحظات هنا..."
+  },
+  "splits": {
+    "title": "تقسيم الفاتورة",
+    "screenTitle": "فواتير مقسمة",
+    "personPlaceholder": "الاسم",
+    "addPerson": "إضافة شخص",
+    "equalSplit": "تقسيم بالتساوي",
+    "settleAll": "تسوية الكل",
+    "settleAllTitle": "تسوية الكل؟",
+    "settleAllMsg": "تعيين جميع التقسيمات غير المسواة كمحصلة؟",
+    "filter_unsettled": "غير مسواة",
+    "filter_all": "الكل",
+    "unsettled": "غير مسوى",
+    "settled": "مسوى",
+    "totalCollected": "محصّل",
+    "owedBy": "مستحق من {{count}} أشخاص",
+    "currencyLabel": "ج.م",
+    "allSettled": "تمت تسوية الكل! 🎉",
+    "allSettledSub": "دفع الجميع حصتهم",
+    "noSplits": "لا توجد فواتير مقسمة بعد",
+    "noSplitsSub": "استخدم خاصية تقسيم الفاتورة عند إضافة مصروف"
+  },
+  "anomaly": {
+    "dailyTitle": "تنبيه إنفاق عالٍ",
+    "dailyBody": "أنفقت اليوم {{ratio}} أضعاف متوسطك اليومي. انتبه لميزانيتك!",
+    "categoryTitle": "تنبيه فئة",
+    "categoryBody": "مصروفاتك في {{category}} أعلى بنسبة {{pct}}% هذا الشهر من المعتاد.",
+    "largeTitle": "معاملة غير معتادة",
+    "largeBody": "هذه المعاملة أكبر بـ {{ratio}} أضعاف من مصروفاتك المعتادة.",
+    "stopDailyTitle": "تمهّل",
+    "stopDailyBody": "أنفقت بالفعل {{ratio}} أضعاف يومك المعتاد. توقّف لليوم.",
+    "stopBudgetTitle": "الميزانية انتهت",
+    "stopBudgetBody": "{{category}} تجاوزت الحد. توقّف عن الإنفاق هناك.",
+    "stopCategoryTitle": "تمهّل",
+    "stopCategoryBody": "{{category}} مرتفعة هذا الشهر. توقّف عن الإنفاق هناك.",
+    "stopLargeTitle": "تمهّل",
+    "stopLargeBody": "هذا المصروف {{ratio}} أضعاف حجمك المعتاد. توقّف وراجعه.",
+    "stopBudget80Title": "تمهّل",
+    "stopBudget80Body": "{{category}} اقتربت من الحد. توقّف عن الإنفاق هناك."
+  },
+  "subscriptions": {
+    "title": "الاشتراكات والتجديدات",
+    "monthlyEstimate": "تقدير شهري (مصروفات)",
+    "estimateHint": "تكلفة شهرية تقريبية من المعاملات المتكررة المعلّمة كاشتراك (بالجنيه).",
+    "next": "الاستحقاق التالي",
+    "empty": "لا توجد اشتراكات بعد",
+    "emptyHint": "فعّل «اشتراك» لمعاملة متكررة لتظهر هنا.",
+    "openRecurring": "المعاملات المتكررة",
+    "badge": "اشتراك",
+    "toggleLabel": "اشتراك / تجديد",
+    "toggleHint": "إظهار هذا البند في شاشة الاشتراكات."
+  },
+  "netWorth": {
+    "title": "سجل صافي الثروة",
+    "subtitle": "إجمالي الرصيد عبر الحسابات (بالجنيه) في نهاية كل شهر.",
+    "current": "الإجمالي الحالي",
+    "empty": "أضف حسابات ومعاملات لعرض السجل.",
+    "footnote": "التحويلات والعملات المتعددة تستخدم آخر سعر صرف للعرض."
+  },
+  "wallet": {
+    "title": "محافظ الادخار",
+    "totalSaved": "إجمالي المدخرات",
+    "walletsCount": "{{count}} محفظة",
+    "addWallet": "إضافة محفظة",
+    "newWallet": "محفظة جديدة",
+    "editWallet": "تعديل المحفظة",
+    "delete": "حذف المحفظة",
+    "deleteMsg": "حذف \"{{name}}\"؟ سيتم حذف جميع التحويلات أيضاً.",
+    "namePlaceholder": "مثال: صندوق الطوارئ, إجازة",
+    "targetOptional": "المبلغ المستهدف (اختياري)",
+    "targetLabel": "الهدف:",
+    "deposit": "إيداع",
+    "withdraw": "سحب",
+    "depositTo": "إيداع في",
+    "withdrawFrom": "سحب من",
+    "fromAccount": "من حساب",
+    "toAccount": "إلى حساب",
+    "notesOptional": "ملاحظات (اختياري)",
+    "notesPlaceholder": "أضف ملاحظة...",
+    "history": "السجل",
+    "noHistory": "لا توجد تحويلات بعد",
+    "deleteTransfer": "حذف التحويل",
+    "deleteTransferMsg": "هل أنت متأكد من حذف هذا التحويل؟",
+    "noWallets": "لا توجد محافظ ادخار بعد",
+    "noWalletsHint": "أنشئ محفظة لبدء الادخار نحو أهدافك",
+    "insufficientFunds": "رصيد المحفظة غير كافٍ لهذا السحب",
+    "achieved": "تم بلوغ الهدف! 🎉",
+    "progress": "{{percent}}% من الهدف"
+  },
+  "gold": {
+    "sectionTitle": "أصول الذهب",
+    "addGold": "إضافة ذهب",
+    "editGold": "تعديل أصل ذهبي",
+    "delete": "حذف الأصل الذهبي",
+    "deleteMsg": "حذف \"{{name}}\"؟ لا يمكن التراجع عن هذا.",
+    "assetName": "اسم الأصل",
+    "grams": "الوزن (جرام)",
+    "karatLabel": "العيار",
+    "karat": "عيار {{k}}",
+    "gram": "جرام",
+    "perGram": "ج.م/جرام",
+    "purchaseDate": "تاريخ الشراء",
+    "notes": "ملاحظات (اختياري)",
+    "notesPlaceholder": "مثال: تم الشراء من الصائغ",
+    "currentValue": "القيمة الحالية",
+    "priceNA": "السعر غير متاح",
+    "fetchingPrice": "جاري جلب سعر الذهب…",
+    "tapToFetchPrice": "اضغط لجلب سعر الذهب",
+    "tapToSetPrice": "اضغط لتحديد سعر الذهب",
+    "manualPrice": "يدوي",
+    "setPriceTitle": "تحديد سعر الذهب",
+    "setPriceHint": "أدخل سعر عيار 24 لليوم بالجنيه المصري للجرام. اتركه فارغاً لاستخدام السعر التلقائي.",
+    "price24kLabel": "سعر عيار 24 (ج.م للجرام)",
+    "useAutoPrice": "استخدام السعر التلقائي"
+  },
+  "widget": {
+    "accountsLine": "{{count}} حسابات"
+  },
+  "topExpenses": {
+    "tabLabel": "أعلى إنفاق",
+    "heroLabel": "أعلى مصروف",
+    "totalSpent": "إجمالي السنة",
+    "monthsActive": "الأشهر",
+    "topPerMonth": "الأعلى شهرياً",
+    "top3Label": "أعلى 3 مصروفات",
+    "totalMonth": "إجمالي الشهر",
+    "highestMonth": "أعلى شهر",
+    "noDescription": "بدون وصف",
+    "noData": "لا توجد مصروفات بعد",
+    "noDataHint": "أضف معاملات مصروفات لعرض أعلى إنفاقك هنا"
+  },
+  "theme": {
+    "title": "مظهر التطبيق",
+    "subtitle": "اختر الوضع الفاتح أو الداكن أو اتبع النظام",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system": "تلقائي"
+  },
+  "accountDetail": {
+    "income": "الدخل",
+    "expenses": "المصروفات",
+    "txTotal": "الكل",
+    "allTransactions": "جميع المعاملات",
+    "noTx": "لا توجد معاملات لهذا الحساب",
+    "transfersThisMonth": "التحويلات هذا الشهر",
+    "received": "مستلم",
+    "sent": "مُرسَل"
+  },
+  "aiCoach": {
+    "title": "المدرّب الذكي",
+    "roastToggle": "تنبيهات الذكاء الاصطناعي",
+    "roastToggleDesc": "أرسل تعليقاً ساخراً عندما يبدو الإنفاق خطيراً",
+    "apiKey": "مفتاح Gemini",
+    "apiKeyPlaceholder": "الصق مفتاح Gemini",
+    "privacyNote": "ملخص قصير للمصروفات وأوصاف المصروفات بيتبعتوا لجوجل. محتوى الباقة المجانية ممكن يتستخدم لتحسين منتجات جوجل."
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "appearance": "المظهر",
+    "security": "الأمان"
+  },
+  "topThings": {
+    "title": "أكتر حاجات صرفت عليها"
+  },
+  "askSpendWise": {
+    "title": "اسأل SpendWise",
+    "placeholder": "اسأل عن هذا الشهر...",
+    "promptWhere": "راحت فلوسي فين؟",
+    "promptThing": "صرفت أكتر على إيه؟",
+    "promptLeft": "فاضل كام الشهر ده؟",
+    "promptRoast": "اتريق عليا",
+    "noKey": "ضيف مفتاح Gemini من الإعدادات عشان تقدر تدردش.",
+    "openSettings": "افتح الإعدادات",
+    "dailyLimit": "خلصت الـ 30 رسالة بتاعة النهارده. جرّب بكرة.",
+    "sendFailed": "مقدرتش أجيب رد. جرّب تاني.",
+    "emptyHint": "اسأل عن مصروفات الشهر ده."
   }
 }

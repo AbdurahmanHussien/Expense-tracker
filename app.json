@@ -30,6 +30,12 @@
     "plugins": [
       "@react-native-community/datetimepicker",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "SpendWise uses your photos to attach receipt images to transactions."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {
@@ -42,6 +48,25 @@
         {
           "icon": "./assets/icon.png",
           "color": "#6366f1"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [],
+          "widgets": [
+            {
+              "name": "SpendWise",
+              "label": "Spend Wise",
+              "minWidth": "180dp",
+              "minHeight": "100dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "description": "Total balance across accounts (EGP base)",
+              "previewImage": "./assets/icon.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],

@@ -1,7 +1,7 @@
 import { useState, useContext, useLayoutEffect } from "react";
 import {
     View, Text, StyleSheet, FlatList, Pressable, Modal,
-    TextInput, ScrollView, Alert,
+    TextInput, ScrollView, Alert, Switch,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
@@ -13,24 +13,39 @@ import {
     updateRecurring as updateRecurringDB,
     deleteRecurring as deleteRecurringDB,
 } from "../utils/database";
+import { getLocalDateString, parseLocalDate } from "../utils/date";
+import { categoryLabel } from "../utils/categoryLabel";
 
 const FREQUENCIES = ["daily", "weekly", "monthly"];
 const TYPES = ["expense", "income", "transfer"];
 
-function nextDueDate(frequency) {
+function nextDueDate(frequency, dueDay) {
     const d = new Date();
-    if (frequency === "daily") d.setDate(d.getDate() + 1);
-    else if (frequency === "weekly") d.setDate(d.getDate() + 7);
-    else d.setMonth(d.getMonth() + 1);
-    return d.toISOString().slice(0, 10);
+    if (frequency === "daily") {
+        d.setDate(d.getDate() + 1);
+    } else if (frequency === "weekly") {
+        d.setDate(d.getDate() + 7);
+    } else {
+        const day = dueDay || d.getDate();
+        const today = d.getDate();
+        if (day > today) {
+            d.setDate(day);
+        } else {
+            d.setMonth(d.getMonth() + 1);
+            d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+        }
+    }
+    return getLocalDateString(d);
 }
 
 function advanceDate(dateStr, frequency) {
-    const d = new Date(dateStr);
-    if (frequency === "daily") d.setDate(d.getDate() + 1);
-    else if (frequency === "weekly") d.setDate(d.getDate() + 7);
-    else d.setMonth(d.getMonth() + 1);
-    return d.toISOString().slice(0, 10);
+    // Parse as local date to avoid UTC midnight shift in UTC+3 and similar zones
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (frequency === "daily") dt.setDate(dt.getDate() + 1);
+    else if (frequency === "weekly") dt.setDate(dt.getDate() + 7);
+    else dt.setMonth(dt.getMonth() + 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;
 }
 
 export { advanceDate };
@@ -61,12 +76,16 @@ export default function RecurringTransactions({ navigation }) {
     const [toAccountId, setToAccountId] = useState(null);
     const [categoryId, setCategoryId] = useState(null);
     const [frequency, setFrequency] = useState("monthly");
+    const [dueDay, setDueDay] = useState(new Date().getDate());
+    const [isSubscription, setIsSubscription] = useState(false);
 
     function openAdd() {
         setEditingItem(null);
         setTxType("expense"); setDescription(""); setAmount("");
         setAccountId(accounts[0]?.id ?? null); setToAccountId(null);
         setCategoryId(null); setFrequency("monthly");
+        setDueDay(new Date().getDate());
+        setIsSubscription(false);
         setModalVisible(true);
     }
 
@@ -76,6 +95,8 @@ export default function RecurringTransactions({ navigation }) {
         setAmount(item.amount.toString()); setAccountId(item.account_id);
         setToAccountId(item.transfer_to_account_id ?? null);
         setCategoryId(item.category_id ?? null); setFrequency(item.frequency);
+        setDueDay(item.next_due ? parseLocalDate(item.next_due).getDate() : new Date().getDate());
+        setIsSubscription(!!item.is_subscription);
         setModalVisible(true);
     }
 
@@ -83,13 +104,27 @@ export default function RecurringTransactions({ navigation }) {
         if (!description.trim() || !parseFloat(amount) || !accountId) return;
         setIsSaving(true);
         try {
+            let nextDue;
+            if (editingItem) {
+                const oldDay = parseLocalDate(editingItem.next_due).getDate();
+                const freqChanged = editingItem.frequency !== frequency;
+                const dayChanged = frequency === "monthly" && oldDay !== dueDay;
+                if (freqChanged || dayChanged) {
+                    nextDue = nextDueDate(frequency, frequency === "monthly" ? dueDay : null);
+                } else {
+                    nextDue = editingItem.next_due;
+                }
+            } else {
+                nextDue = nextDueDate(frequency, frequency === "monthly" ? dueDay : null);
+            }
             const data = {
                 type: txType, description: description.trim(),
                 amount: parseFloat(amount), account_id: accountId,
                 transfer_to_account_id: txType === "transfer" ? toAccountId : null,
                 category_id: categoryId, frequency,
-                next_due: editingItem ? editingItem.next_due : nextDueDate(frequency),
+                next_due: nextDue,
                 is_active: 1,
+                is_subscription: isSubscription ? 1 : 0,
             };
             if (editingItem) {
                 await updateRecurringDB(editingItem.id, data);
@@ -101,7 +136,6 @@ export default function RecurringTransactions({ navigation }) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             setModalVisible(false);
         } catch (e) {
-            console.error(e);
             Alert.alert(t("common.error"), t("form.failedSave"));
         } finally {
             setIsSaving(false);
@@ -137,7 +171,7 @@ export default function RecurringTransactions({ navigation }) {
     function renderItem({ item }) {
         const cfg = TYPE_CONFIG[item.type] || TYPE_CONFIG.expense;
         const acc = accounts.find(a => a.id === item.account_id);
-        const daysUntil = Math.ceil((new Date(item.next_due) - new Date()) / 86400000);
+        const daysUntil = Math.ceil((parseLocalDate(item.next_due) - new Date()) / 86400000);
         const dueSoon = daysUntil <= 3;
 
         return (
@@ -154,6 +188,11 @@ export default function RecurringTransactions({ navigation }) {
                     <View style={styles.cardMeta}>
                         <Ionicons name={FREQ_ICONS[item.frequency]} size={11} color={colors.gray500} />
                         <Text style={styles.cardMetaText}>{t(`recurring.freq_${item.frequency}`)}</Text>
+                        {!!item.is_subscription && (
+                            <Text style={[styles.cardMetaText, { color: colors.accent500, fontWeight: "800" }]}>
+                                · {t("subscriptions.badge")}
+                            </Text>
+                        )}
                         {acc && <Text style={styles.cardMetaText}>· {acc.name}</Text>}
                     </View>
                 </View>
@@ -295,7 +334,7 @@ export default function RecurringTransactions({ navigation }) {
                                             >
                                                 <Ionicons name={cat.icon} size={12} color={categoryId === cat.id ? "white" : cat.color} />
                                                 <Text style={[styles.chipText, categoryId === cat.id && { color: "white" }]}>
-                                                    {cat.name}
+                                                    {categoryLabel(cat, t)}
                                                 </Text>
                                             </Pressable>
                                         ))}
@@ -318,6 +357,42 @@ export default function RecurringTransactions({ navigation }) {
                                         </Text>
                                     </Pressable>
                                 ))}
+                            </View>
+
+                            {/* Due Day picker (monthly only) */}
+                            {frequency === "monthly" && (
+                                <>
+                                    <Text style={styles.label}>{t("recurring.dueDay")}</Text>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                                        {Array.from({ length: 28 }, (_, i) => i + 1).map(day => {
+                                            const active = dueDay === day;
+                                            return (
+                                                <Pressable
+                                                    key={day}
+                                                    style={[styles.dayChip, active && styles.dayChipActive]}
+                                                    onPress={() => setDueDay(day)}
+                                                >
+                                                    <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                                                        {day}
+                                                    </Text>
+                                                </Pressable>
+                                            );
+                                        })}
+                                    </ScrollView>
+                                </>
+                            )}
+
+                            <View style={styles.subToggle}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.label}>{t("subscriptions.toggleLabel")}</Text>
+                                    <Text style={styles.subHint}>{t("subscriptions.toggleHint")}</Text>
+                                </View>
+                                <Switch
+                                    value={isSubscription}
+                                    onValueChange={setIsSubscription}
+                                    trackColor={{ false: colors.border, true: colors.primary300 }}
+                                    thumbColor={isSubscription ? colors.primary500 : colors.gray400}
+                                />
                             </View>
                         </ScrollView>
 
@@ -407,6 +482,17 @@ const getStyles = (colors) => StyleSheet.create({
     chipActive: { backgroundColor: colors.primary500, borderColor: colors.primary500 },
     chipText: { fontSize: 12, fontWeight: "700", color: colors.gray500 },
     chipTextActive: { color: "#FFF" },
+    dayChip: {
+        width: 40, height: 40, borderRadius: 12,
+        justifyContent: "center", alignItems: "center",
+        backgroundColor: colors.surface, borderWidth: 1.5,
+        borderColor: colors.border, marginRight: 6,
+    },
+    dayChipActive: {
+        backgroundColor: colors.primary500, borderColor: colors.primary500,
+    },
+    dayChipText: { fontSize: 14, fontWeight: "700", color: colors.gray500 },
+    dayChipTextActive: { color: "#FFF" },
     modalButtons: { flexDirection: "row", gap: 12, marginTop: 4 },
     cancelBtn: {
         flex: 1, padding: 16, borderRadius: 16, alignItems: "center",
@@ -420,4 +506,12 @@ const getStyles = (colors) => StyleSheet.create({
         shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3,
     },
     saveBtnText: { color: "white", fontWeight: "700", fontSize: 15 },
+    subToggle: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        marginBottom: 8,
+        paddingVertical: 8,
+    },
+    subHint: { fontSize: 12, color: colors.gray500, marginTop: 4, lineHeight: 16 },
 });

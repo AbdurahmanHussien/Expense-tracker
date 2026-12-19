@@ -14,7 +14,11 @@ import {
     updateBill as updateBillDB,
     deleteBill as deleteBillDB,
     insertTransaction,
+    markBillPaidMonth,
 } from "../utils/database";
+import { getLocalDateString, parseLocalDate } from "../utils/date";
+import { isBillPaidThisMonth } from "../utils/bills";
+import { runNewExpenseAlert } from "../utils/expenseAlerts";
 
 const ICON_OPTIONS = [
     "receipt", "flash", "water", "wifi", "phone-portrait", "home",
@@ -43,8 +47,8 @@ function ordinal(n) {
 export default function BillReminders({ navigation }) {
     const { theme, isDark } = useTheme();
     const colors = theme.colors;
-    const { bills, accounts, addBill, updateBillLocal, deleteBillLocal, addTransaction } = useContext(AppContext);
-    const { t } = useTranslation();
+    const { bills, accounts, addBill, updateBillLocal, deleteBillLocal, addTransaction, transactions, budgets, categories, exchangeRate } = useContext(AppContext);
+    const { t, i18n } = useTranslation();
     const styles = getStyles(colors);
 
     useLayoutEffect(() => {
@@ -59,6 +63,7 @@ export default function BillReminders({ navigation }) {
     const [dueDay, setDueDay] = useState("1");
     const [selectedIcon, setSelectedIcon] = useState("receipt");
     const [selectedColor, setSelectedColor] = useState("#FF6B6B");
+    const [payingBillId, setPayingBillId] = useState(null);
 
     function openAdd() {
         setEditingBill(null);
@@ -118,24 +123,48 @@ export default function BillReminders({ navigation }) {
 
     async function markPaid(bill) {
         if (!accounts.length) return;
+        if (isBillPaidThisMonth(bill) || payingBillId != null) return;
         Alert.alert(t("bills.markPaid"), t("bills.markPaidMsg", { name: bill.name }), [
             { text: t("common.cancel"), style: "cancel" },
             {
                 text: t("bills.confirm"), onPress: async () => {
+                    if (payingBillId != null) return;
+                    setPayingBillId(bill.id);
                     try {
                         const now = new Date();
+                        const today = getLocalDateString(now);
+                        const paidMonth = today.slice(0, 7);
                         const txData = {
                             type: "expense", description: bill.name,
                             amount: bill.amount || 0, account_id: accounts[0].id,
                             transfer_to_account_id: null, category_id: null,
                             received_amount: null,
-                            date: now.toISOString().slice(0, 10),
+                            date: today,
                         };
                         const id = await insertTransaction(txData);
-                        addTransaction({ ...txData, id, date: now });
+                        await markBillPaidMonth(bill.id, paidMonth);
+                        const savedTx = { ...txData, id, date: parseLocalDate(today) };
+                        addTransaction(savedTx);
+                        updateBillLocal(bill.id, { last_paid_month: paidMonth });
+                        try {
+                            await runNewExpenseAlert({
+                                expense: savedTx,
+                                history: transactions,
+                                accounts,
+                                exchangeRate,
+                                budgets,
+                                categories,
+                                t,
+                                language: i18n.language,
+                            });
+                        } catch (alertError) {
+                            console.warn("Spend alert failed", alertError);
+                        }
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     } catch (e) {
                         Alert.alert(t("common.error"), t("form.failedSave"));
+                    } finally {
+                        setPayingBillId(null);
                     }
                 },
             },
@@ -172,9 +201,16 @@ export default function BillReminders({ navigation }) {
                         </Text>
                     </View>
                 </View>
-                <Pressable onPress={() => markPaid(item)} style={styles.paidBtn} hitSlop={8}>
-                    <Ionicons name="checkmark-circle-outline" size={22} color={colors.incomeColor} />
-                </Pressable>
+                {!isBillPaidThisMonth(item) && (
+                    <Pressable
+                        onPress={() => markPaid(item)}
+                        style={styles.paidBtn}
+                        hitSlop={8}
+                        disabled={payingBillId != null}
+                    >
+                        <Ionicons name="checkmark-circle-outline" size={22} color={colors.incomeColor} />
+                    </Pressable>
+                )}
                 <Pressable onPress={() => confirmDelete(item)} style={styles.deleteBtn} hitSlop={8}>
                     <Ionicons name="trash-outline" size={16} color={colors.error500} />
                 </Pressable>

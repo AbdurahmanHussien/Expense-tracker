@@ -59,6 +59,9 @@ function ManageAccount({ route, navigation }) {
   }, [navigation, isEditing, t]);
 
   function inputChangeHandler(field, value) {
+    if (field === "initial_balance") {
+      value = value.replace(/-/g, "");
+    }
     setInputs((cur) => ({
       ...cur,
       [field]: { value, isValid: true },
@@ -74,7 +77,7 @@ function ManageAccount({ route, navigation }) {
     const balance = +inputs.initial_balance.value;
 
     const nameIsValid = name.length > 0;
-    const balanceIsValid = !isNaN(balance);
+    const balanceIsValid = !isNaN(balance) && balance >= 0;
 
     if (!nameIsValid || !balanceIsValid) {
       setInputs((cur) => ({

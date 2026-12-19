@@ -7,4 +7,6 @@ I18nManager.allowRTL(true);
 
 import App from "./App";
 
+import "./widgets/androidWidgetTaskHandler";
+
 registerRootComponent(App);

@@ -21,6 +21,7 @@ import {
   upsertBudget as upsertBudgetDB,
   deleteBudget as deleteBudgetDB,
 } from "../utils/database";
+import { categoryLabel } from "../utils/categoryLabel";
 
 const ICON_OPTIONS = [
   "restaurant", "fast-food", "cafe", "beer",
@@ -117,7 +118,7 @@ export default function ManageCategories({ navigation }) {
   function confirmDelete(cat) {
     Alert.alert(
       t("categories.deleteCategory"),
-      t("categories.deleteCategoryMsg", { name: cat.name }),
+      t("categories.deleteCategoryMsg", { name: categoryLabel(cat, t) }),
       [
         { text: t("common.cancel"), style: "cancel" },
         {
@@ -144,7 +145,7 @@ export default function ManageCategories({ navigation }) {
             <Ionicons name={item.icon} size={22} color={item.color} />
           </View>
           <View style={styles.categoryInfo}>
-            <Text style={styles.categoryName}>{item.name}</Text>
+            <Text style={styles.categoryName}>{categoryLabel(item, t)}</Text>
             {budget && (
               <Text style={styles.budgetLabel}>
                 {t("budget.limit")}: {budget.monthly_limit.toFixed(0)} EGP/mo
@@ -307,7 +308,7 @@ export default function ManageCategories({ navigation }) {
         >
           <Pressable style={[styles.modalCard, { paddingBottom: 24 }]} onPress={() => { }}>
             <Text style={styles.modalTitle}>
-              {t("budget.setBudget")} — {budgetModalCat?.name}
+              {t("budget.setBudget")} — {categoryLabel(budgetModalCat, t)}
             </Text>
             <TextInput
               style={styles.nameInput}

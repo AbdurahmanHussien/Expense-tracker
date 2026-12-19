@@ -94,3 +94,29 @@ export async function scheduleBudgetWarningNotification(title, body) {
         console.warn("Failed to schedule budget warning notification:", error);
     }
 }
+
+export async function scheduleAnomalyNotification(title, body) {
+    try {
+        const granted = await requestPermissions();
+        if (!granted) return false;
+
+        await Notifications.scheduleNotificationAsync({
+            content: {
+                title,
+                body,
+                sound: "default",
+                priority: Notifications.AndroidNotificationPriority.HIGH,
+                channelId: "reminders",
+            },
+            trigger: null, // trigger immediately
+        });
+        return true;
+    } catch (error) {
+        console.warn("Failed to schedule anomaly notification:", error);
+        return false;
+    }
+}
+
+export async function notifySpendAlert({ title, body }) {
+    return scheduleAnomalyNotification(title, body);
+}

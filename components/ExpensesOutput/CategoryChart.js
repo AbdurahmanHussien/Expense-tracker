@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../store/theme-context";
 import { AppContext } from "../../store/app-context";
-import { convertToEgp } from "../../utils/currency";
+import { txAmountInEgp } from "../../utils/money";
+import { categoryLabel } from "../../utils/categoryLabel";
 
 function CategoryChart({ transactions }) {
   const { theme } = useTheme();
@@ -23,12 +24,8 @@ function CategoryChart({ transactions }) {
   const expensesByCategory = {};
   transactions.forEach((tx) => {
     if (tx.type !== "expense" || !tx.category_id) return;
-    const acc = accounts.find((a) => a.id === tx.account_id);
-    const currency = acc?.currency || "EGP";
-    const amtEgp =
-      currency === "EGP" || !exchangeRate
-        ? tx.amount
-        : convertToEgp(tx.amount, currency, exchangeRate);
+    const amtEgp = txAmountInEgp(tx, accounts, exchangeRate);
+    if (amtEgp == null) return;
     expensesByCategory[tx.category_id] =
       (expensesByCategory[tx.category_id] || 0) + amtEgp;
   });
@@ -39,12 +36,8 @@ function CategoryChart({ transactions }) {
     allTransactions.forEach((tx) => {
       if (tx.type !== "expense" || !tx.category_id) return;
       if (tx.date < startOfMonth) return;
-      const acc = accounts.find((a) => a.id === tx.account_id);
-      const currency = acc?.currency || "EGP";
-      const amtEgp =
-        currency === "EGP" || !exchangeRate
-          ? tx.amount
-          : convertToEgp(tx.amount, currency, exchangeRate);
+      const amtEgp = txAmountInEgp(tx, accounts, exchangeRate);
+      if (amtEgp == null) return;
       map[tx.category_id] = (map[tx.category_id] || 0) + amtEgp;
     });
     return map;
@@ -90,7 +83,7 @@ function CategoryChart({ transactions }) {
                   <Ionicons name={cat.icon} size={14} color={cat.color} />
                 </View>
                 <Text style={styles.catName} numberOfLines={1}>
-                  {cat.name}
+                  {categoryLabel(cat, t)}
                 </Text>
               </View>
               <View style={styles.amountCol}>
