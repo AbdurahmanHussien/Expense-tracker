@@ -14,7 +14,8 @@
     "addTransaction": "Add Transaction",
     "editTransaction": "Edit Transaction",
     "addAccount": "Add Account",
-    "editAccount": "Edit Account"
+    "editAccount": "Edit Account",
+    "settings": "Settings"
   },
   "common": {
     "cancel": "Cancel",
@@ -298,5 +299,17 @@
     "apiKey": "Gemini API key",
     "apiKeyPlaceholder": "Paste your Gemini key",
     "privacyNote": "A short spending summary is sent to Google. Free-tier content may be used to improve Google products."
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance",
+    "security": "Security"
+  },
+  "theme": {
+    "title": "App Theme",
+    "subtitle": "Choose light, dark, or follow the system",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   }
 }

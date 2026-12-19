@@ -14,7 +14,8 @@
     "addTransaction": "إضافة معاملة",
     "editTransaction": "تعديل المعاملة",
     "addAccount": "إضافة حساب",
-    "editAccount": "تعديل الحساب"
+    "editAccount": "تعديل الحساب",
+    "settings": "الإعدادات"
   },
   "common": {
     "cancel": "إلغاء",
@@ -298,5 +299,17 @@
     "apiKey": "مفتاح Gemini",
     "apiKeyPlaceholder": "الصق مفتاح Gemini",
     "privacyNote": "يُرسل ملخص قصير للإنفاق إلى Google. قد تُستخدم محتويات الباقة المجانية لتحسين منتجات Google."
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "appearance": "المظهر",
+    "security": "الأمان"
+  },
+  "theme": {
+    "title": "مظهر التطبيق",
+    "subtitle": "اختر الوضع الفاتح أو الداكن أو اتبع النظام",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system": "تلقائي"
   }
 }

@@ -14,10 +14,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { AppContext } from "../store/app-context";
 import { useTheme } from "../store/theme-context";
 import { convertToEgp } from "../utils/currency";
-import LanguageSelector from "../components/UI/LanguageSelector";
-import SecurityToggle from "../components/UI/SecurityToggle";
-import DatabaseBackup from "../components/UI/DatabaseBackup";
-import AiCoachSettings from "../components/UI/AiCoachSettings";
 
 function Accounts() {
   const navigation = useNavigation();
@@ -57,6 +53,22 @@ function Accounts() {
   }, 0);
 
   const styles = getStyles(colors);
+
+  function openSettings() {
+    navigation.navigate("Settings");
+  }
+
+  const settingsGear = (
+    <Pressable
+      style={({ pressed }) => [styles.settingsGear, pressed && styles.pressed]}
+      onPress={openSettings}
+      accessibilityRole="button"
+      accessibilityLabel={t("settings.title")}
+    >
+      <Ionicons name="settings-outline" size={22} color={colors.primary400} />
+      <Text style={styles.settingsGearText}>{t("settings.title")}</Text>
+    </Pressable>
+  );
 
   function renderAccountItem({ item }) {
     const balance = getAccountBalance(item.id);
@@ -165,30 +177,14 @@ function Accounts() {
           keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.list}
           ListFooterComponent={
-            <View style={styles.settingsSection}>
-              <Text style={styles.sectionTitle}>{t("database.title")}</Text>
-              <DatabaseBackup />
-              <Text style={styles.sectionTitle}>{t("nav.accounts")}</Text>
-              <SecurityToggle />
-              <LanguageSelector />
-              <Text style={[styles.sectionTitle, styles.aiCoachTitle]}>{t("aiCoach.title")}</Text>
-              <AiCoachSettings />
-            </View>
+            <View style={styles.settingsSection}>{settingsGear}</View>
           }
         />
       ) : (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyText}>{t("accounts.noAccounts")}</Text>
           <Text style={styles.emptySubText}>{t("accounts.noAccountsHint")}</Text>
-          <View style={styles.settingsSectionEmpty}>
-            <Text style={styles.sectionTitle}>{t("database.title")}</Text>
-            <DatabaseBackup />
-            <Text style={styles.sectionTitle}>{t("nav.accounts")}</Text>
-            <SecurityToggle />
-            <LanguageSelector />
-            <Text style={[styles.sectionTitle, styles.aiCoachTitle]}>{t("aiCoach.title")}</Text>
-            <AiCoachSettings />
-          </View>
+          <View style={styles.settingsSectionEmpty}>{settingsGear}</View>
         </View>
       )}
     </View>
@@ -385,16 +381,21 @@ const getStyles = (colors) =>
       width: "100%",
       paddingHorizontal: 24,
     },
-    sectionTitle: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: colors.gray500,
-      textTransform: "uppercase",
-      letterSpacing: 0.5,
-      marginBottom: 8,
-      marginLeft: 4,
+    settingsGear: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.surface,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
-    aiCoachTitle: {
-      marginTop: 12,
+    settingsGearText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.gray800,
     },
   });

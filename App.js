@@ -36,6 +36,7 @@ import MonthlyReport from "./screens/MonthlyReport";
 import SavingsGoals from "./screens/SavingsGoals";
 import RecurringTransactions, { advanceDate } from "./screens/RecurringTransactions";
 import BillReminders from "./screens/BillReminders";
+import Settings from "./screens/Settings";
 
 import IconButton from "./components/UI/IconButton";
 import LoadingOverlay from "./components/UI/LoadingOverlay";
@@ -158,6 +159,12 @@ function ExpensesOverview() {
           ),
           headerRight: () => (
             <View style={{ flexDirection: "row" }}>
+              <IconButton
+                icon="settings-outline"
+                size={24}
+                color={colors.primary200}
+                onPress={() => navigation.navigate("Settings")}
+              />
               <IconButton
                 icon="swap-horizontal"
                 size={24}
@@ -374,6 +381,15 @@ function Root({ initialLanguage }) {
             <Stack.Screen
               name="BillReminders"
               component={BillReminders}
+              options={{
+                ...TransitionPresets.ModalSlideFromBottomIOS,
+                gestureEnabled: true,
+                gestureDirection: "vertical",
+              }}
+            />
+            <Stack.Screen
+              name="Settings"
+              component={Settings}
               options={{
                 ...TransitionPresets.ModalSlideFromBottomIOS,
                 gestureEnabled: true,
