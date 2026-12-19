@@ -46,7 +46,10 @@ export async function generateGeminiText({
     let payload;
     try {
       payload = await response.json();
-    } catch {
+    } catch (error) {
+      if (error?.name === "AbortError" || controller.signal.aborted) {
+        return { ok: false, reason: "timeout" };
+      }
       return { ok: false, reason: "http" };
     }
 

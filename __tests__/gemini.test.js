@@ -159,6 +159,29 @@ test("abort becomes timeout", async () => {
   expect(result).toEqual({ ok: false, reason: "timeout" });
 });
 
+test("abort while reading body becomes timeout", async () => {
+  const fetchImpl = jest.fn(async (_url, options) => ({
+    ok: true,
+    status: 200,
+    json: () =>
+      new Promise((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("Aborted");
+          error.name = "AbortError";
+          reject(error);
+        });
+      }),
+  }));
+
+  const result = await generateGeminiText({
+    apiKey: "test-key",
+    prompt: "hi",
+    fetchImpl,
+    timeoutMs: 20,
+  });
+  expect(result).toEqual({ ok: false, reason: "timeout" });
+});
+
 test("uses global fetch when fetchImpl is omitted", async () => {
   const originalFetch = global.fetch;
   global.fetch = jest.fn(async () => successResponse("from-global"));
